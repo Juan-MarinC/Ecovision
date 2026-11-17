@@ -32,6 +32,13 @@ Primer administrador (la contraseña se pide por teclado; nunca va como argument
 .venv/Scripts/python -m ecovision.bootstrap.cli create-admin --email tu-correo@ejemplo.org
 ```
 
+Bucket de fotos (una vez) y worker del outbox:
+
+```bash
+.venv/Scripts/python -m ecovision.bootstrap.cli init-storage
+.venv/Scripts/python -m ecovision.bootstrap.worker
+```
+
 La base de datos usa el puerto 55432 para no chocar con un PostgreSQL local; se puede cambiar con `DB_HOST_PORT`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
 
 Comprobaciones de calidad (también las ejecuta CI): `ruff check .`, `ruff format --check .`, `mypy`, `lint-imports`, `pip-audit --skip-editable`.

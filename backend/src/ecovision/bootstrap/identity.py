@@ -1,7 +1,5 @@
 """Cableado del módulo identity: una transacción por operación."""
 
-import hashlib
-import hmac
 from dataclasses import dataclass
 
 from sqlalchemy import Engine
@@ -19,12 +17,11 @@ from ecovision.modules.identity.infrastructure.postgres_repositories import (
     PostgresSessionRepository,
     PostgresStaffUserRepository,
 )
+from ecovision.shared.anti_abuse import LOGIN_PER_IP, enforce
 from ecovision.shared.infrastructure.audit_sql import SqlAuditLog
+from ecovision.shared.infrastructure.pseudonymize import pseudonymize
+from ecovision.shared.infrastructure.rate_counter_sql import SqlRateCounter
 from ecovision.shared.kernel import Clock, SystemClock
-
-
-def pseudonymize(value: str | None, salt: bytes) -> bytes | None:
-    return hmac.new(salt, value.encode(), hashlib.sha256).digest() if value else None
 
 
 @dataclass
@@ -37,6 +34,11 @@ class SqlIdentityGateway:
     def login(
         self, email: str, password: str, ip: str | None, user_agent: str | None
     ) -> LoginResult:
+        ip_hash = pseudonymize(ip or "unknown", self.salt)
+        assert ip_hash is not None
+        # Transacción propia: el intento cuenta aunque el login falle (API_DESIGN §5).
+        with self.engine.begin() as conn:
+            enforce(SqlRateCounter(conn), LOGIN_PER_IP, ip_hash.hex(), self.clock.now())
         with self.engine.connect() as conn:
             use_case = Login(
                 PostgresStaffUserRepository(conn),
@@ -46,7 +48,7 @@ class SqlIdentityGateway:
                 self.clock,
             )
             try:
-                result = use_case.execute(email, password, pseudonymize(ip, self.salt), user_agent)
+                result = use_case.execute(email, password, ip_hash, user_agent)
             except InvalidCredentials:
                 # El contador de fallos (bloqueo) y la auditoría deben persistir aunque falle.
                 conn.commit()

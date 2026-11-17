@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     hash_salt: SecretStr
     # Solo se desactiva en desarrollo local sobre http (la cookie Secure exige https).
     session_cookie_secure: bool = True
+    # Almacenamiento de objetos S3-compatible (ADR-0006).
+    s3_endpoint_url: str = "http://127.0.0.1:8333"
+    s3_access_key: SecretStr
+    s3_secret_key: SecretStr
+    media_private_bucket: str = "media-private"
 
 
 @lru_cache

@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from ecovision.shared.anti_abuse import RateLimited
 from ecovision.shared.kernel import DomainError
 
 PROBLEM_JSON = "application/problem+json"
@@ -25,6 +26,7 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "WEAK_PASSWORD": (422, "La contraseña no cumple los requisitos"),
     "EMAIL_ALREADY_REGISTERED": (409, "Ya existe un usuario con ese correo"),
     "INVALID_ROLE_ASSIGNMENT": (422, "La asignación de rol no es válida"),
+    "RATE_LIMITED": (429, "Demasiadas solicitudes seguidas"),
 }
 
 
@@ -44,7 +46,10 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def domain_error(_: Request, exc: DomainError) -> JSONResponse:
         status, title = _KNOWN.get(exc.code, (422, "No pudimos procesar la solicitud"))
-        return _problem(status, exc.code, title, str(exc))
+        response = _problem(status, exc.code, title, str(exc))
+        if isinstance(exc, RateLimited):
+            response.headers["Retry-After"] = str(exc.retry_after_s)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

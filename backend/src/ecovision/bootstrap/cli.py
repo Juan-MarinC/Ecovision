@@ -3,6 +3,7 @@
 python -m ecovision.bootstrap.cli import-medellin-territories
 python -m ecovision.bootstrap.cli set-reporting NEIGHBORHOOD 0504 --enable
 python -m ecovision.bootstrap.cli create-admin --email admin@example.org
+python -m ecovision.bootstrap.cli init-storage
 """
 
 import argparse
@@ -27,6 +28,7 @@ from ecovision.modules.identity.infrastructure.postgres_repositories import (
 from ecovision.shared.infrastructure.audit_sql import SqlAuditLog
 from ecovision.shared.infrastructure.config import get_settings
 from ecovision.shared.infrastructure.db import make_engine
+from ecovision.shared.infrastructure.s3_storage import S3Storage
 from ecovision.shared.kernel import DomainError, SystemClock
 
 
@@ -38,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     reporting.add_argument("level", choices=[lvl.value for lvl in TerritoryLevel])
     reporting.add_argument("code")
     reporting.add_argument("--enable", action=argparse.BooleanOptionalAction, required=True)
+    sub.add_parser("init-storage", help="Crea los buckets de almacenamiento si no existen")
     admin = sub.add_parser("create-admin", help="Crea un administrador (pide la contraseña)")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name")
@@ -51,7 +54,17 @@ def main(argv: list[str] | None = None) -> int:
             print("Las contraseñas no coinciden", file=sys.stderr)
             return 2
 
-    engine = make_engine(get_settings().database_url.get_secret_value())
+    settings = get_settings()
+    if args.command == "init-storage":
+        S3Storage(
+            settings.s3_endpoint_url,
+            settings.s3_access_key.get_secret_value(),
+            settings.s3_secret_key.get_secret_value(),
+        ).ensure_bucket(settings.media_private_bucket)
+        print(f"Bucket listo: {settings.media_private_bucket}")
+        return 0
+
+    engine = make_engine(settings.database_url.get_secret_value())
     try:
         with engine.begin() as conn:  # una sola transacción: todo o nada
             if args.command == "import-medellin-territories":

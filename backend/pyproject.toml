@@ -14,6 +14,8 @@ dependencies = [
   "alembic>=1.20,<1.21",
   "psycopg[binary]>=3.3,<3.4",
   "argon2-cffi>=25.1,<26",
+  "pillow>=13.0,<14",
+  "boto3>=1.44,<2",
 ]
 
 [project.optional-dependencies]
@@ -50,6 +52,11 @@ strict = true
 packages = ["ecovision"]
 mypy_path = "src"
 
+[[tool.mypy.overrides]]
+# boto3 no publica tipos; se acota su uso al adaptador S3.
+module = ["boto3", "botocore.*"]
+ignore_missing_imports = true
+
 # Reglas de dependencia de ARCHITECTURE §3.1, verificadas en CI.
 # Cada módulo de dominio que se añada (ecovision.modules.<x>) suma aquí sus contratos de capas
 # (api | infrastructure -> application -> domain) y de "dominio sin frameworks".
@@ -60,7 +67,10 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "El kernel compartido no depende de infraestructura ni de frameworks"
 type = "forbidden"
-source_modules = ["ecovision.shared.kernel", "ecovision.shared.audit"]
+source_modules = [
+  "ecovision.shared.kernel", "ecovision.shared.audit", "ecovision.shared.anti_abuse",
+  "ecovision.shared.media", "ecovision.shared.outbox",
+]
 forbidden_modules = [
   "ecovision.shared.infrastructure", "ecovision.bootstrap",
   "fastapi", "sqlalchemy", "pydantic", "pydantic_settings", "alembic", "psycopg", "geoalchemy2",

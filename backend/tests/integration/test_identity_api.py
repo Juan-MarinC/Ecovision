@@ -47,7 +47,7 @@ def admin_email(app_engine: Engine) -> Iterator[str]:
 def client(app_engine: Engine) -> TestClient:
     base = get_settings()
     settings = base.model_copy(
-        update={"session_cookie_secure": False, "hash_salt": SecretStr("test-salt")}
+        update={"session_cookie_secure": False, "hash_salt": SecretStr(uuid4().hex)}
     )
     return TestClient(create_app(app_engine, settings))
 
@@ -128,7 +128,7 @@ def test_parallel_failed_logins_cannot_bypass_the_lockout(
     from ecovision.bootstrap.identity import SqlIdentityGateway
     from ecovision.modules.identity.domain.model import InvalidCredentials
 
-    gateway = SqlIdentityGateway(app_engine, b"test-salt", Argon2Hasher())
+    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher())
 
     def attempt(_: int) -> None:
         with pytest.raises(InvalidCredentials):
@@ -149,3 +149,40 @@ def test_parallel_failed_logins_cannot_bypass_the_lockout(
         ).one()
     assert row.failed_logins == 5
     assert row.password_checks == 5  # los otros 5 se rechazan por bloqueo, sin probar la clave
+
+
+def test_login_is_rate_limited_per_ip(client: TestClient) -> None:
+    """API_DESIGN §5: 10 intentos por IP cada 15 min, contra cualquier cuenta."""
+    for _ in range(10):
+        r = client.post(
+            "/api/v1/admin/auth/login",
+            json={"email": f"nadie-{uuid4()}@example.org", "password": PASSWORD},
+        )
+        assert r.status_code == 401
+    limited = client.post(
+        "/api/v1/admin/auth/login", json={"email": "otra@example.org", "password": PASSWORD}
+    )
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "RATE_LIMITED"
+    assert 0 < int(limited.headers["retry-after"]) <= 15 * 60
+
+
+def test_rate_counter_is_atomic_under_concurrency(app_engine: Engine) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import UTC, datetime
+
+    from ecovision.shared.infrastructure.rate_counter_sql import SqlRateCounter
+
+    key, window = f"test-{uuid4()}", datetime(2026, 1, 1, tzinfo=UTC)
+
+    def hit(_: int) -> int:
+        with app_engine.begin() as conn:
+            return SqlRateCounter(conn).increment(key, window)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = sorted(pool.map(hit, range(20)))
+    assert results == list(range(1, 21))  # ningún incremento perdido ni repetido
+    with app_engine.begin() as conn:
+        conn.execute(
+            text("DELETE FROM shared.rate_limit_buckets WHERE bucket_key = :k"), {"k": key}
+        )

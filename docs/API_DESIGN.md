@@ -241,3 +241,5 @@ Errores: 400 (URL inválida), 422 (imagen ilegible), 503 (modelo no cargado). `G
 | POST /admin/auth/login | 10 / 15 min por IP + bloqueo progresivo por cuenta | — |
 
 Los valores son iniciales, configurables y se revisarán con el tráfico real del piloto.
+
+**Implementado (T-2.12):** login (10 por IP cada 15 min) y `locate` (60 por IP por minuto), con ventana fija en PostgreSQL, respuesta 429 `RATE_LIMITED` y cabecera `Retry-After`. Los límites de reportes y validaciones llegan con sus endpoints en F3/F4.

@@ -14,8 +14,12 @@ from ecovision.modules.geospatial.infrastructure.postgis_repository import (
 )
 from ecovision.modules.identity.api.router import build_router as identity_router
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
+from ecovision.shared.anti_abuse import LOCATE_PER_IP, enforce
 from ecovision.shared.infrastructure.config import Settings, get_settings
 from ecovision.shared.infrastructure.db import database_is_ready, make_engine
+from ecovision.shared.infrastructure.pseudonymize import pseudonymize
+from ecovision.shared.infrastructure.rate_counter_sql import SqlRateCounter
+from ecovision.shared.kernel import SystemClock
 
 
 def create_app(engine: Engine | None = None, settings: Settings | None = None) -> FastAPI:
@@ -44,7 +48,13 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
             },
         )
 
-    def locate(lat: float, lon: float) -> TerritoryPath:
+    salt = settings.hash_salt.get_secret_value().encode()
+
+    def locate(lat: float, lon: float, ip: str | None) -> TerritoryPath:
+        with db.begin() as conn:
+            subject = pseudonymize(ip or "unknown", salt)
+            assert subject is not None
+            enforce(SqlRateCounter(conn), LOCATE_PER_IP, subject.hex(), SystemClock().now())
         with db.connect() as conn:
             use_case = LocatePoint(
                 PostgisTerritoryRepository(conn), settings.territory_gap_tolerance_m
@@ -53,8 +63,6 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
 
     app.include_router(geospatial_router(locate))
 
-    identity = SqlIdentityGateway(
-        db, settings.hash_salt.get_secret_value().encode(), Argon2Hasher()
-    )
+    identity = SqlIdentityGateway(db, salt, Argon2Hasher())
     app.include_router(identity_router(identity, settings.session_cookie_secure))
     return app
