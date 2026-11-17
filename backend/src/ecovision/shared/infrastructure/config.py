@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     migrator_database_url: SecretStr | None = None
+    # [H] Distancia máxima para asignar un punto que cae en un hueco entre polígonos.
+    territory_gap_tolerance_m: float = 25.0
 
 
 @lru_cache

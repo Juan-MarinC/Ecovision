@@ -43,8 +43,8 @@ Estados: `Hecha` · `En curso` · `Pendiente` · `Bloqueada (motivo)`. Las tarea
 | T-2.5 | import-linter con las reglas de dependencia | T-2.4 | Parcial: contrato del kernel activo. Los contratos de capas se añaden con cada módulo. |
 | T-2.6 | Alembic: extensiones, roles, outbox, auditoría; después idempotencia y catálogo de las 5 categorías | T-2.3, T-2.4 | Parcial: migración 0001 (outbox y auditoría append-only) y roles de mínimo privilegio verificados con tests. Idempotencia y categorías van con reports (F3). |
 | T-2.7 | `shared/media`: validación, recodificación sin EXIF, hashes, adaptador S3 + tests | T-2.4, T-2.2 | Pendiente |
-| T-2.8 | Módulo geospatial: Territory, `locate`, `PublicLocationPolicy` + tests | T-2.6 | Pendiente (siguiente) |
-| T-2.9 | Importación territorial: barrios y comunas de Medellín desde el servicio ArcGIS oficial, pidiendo `outSR=4326` (sin GDAL si funciona) | T-2.8 | Pendiente. La licencia sigue sin confirmar (T-1.9); solo uso local. |
+| T-2.8 | Módulo geospatial: Territory, `locate`, `PublicLocationPolicy` + tests | T-2.6 | Hecha: migración 0002, dominio (`GeoPoint`, `TerritoryPath` con cobertura heredada, `snap_to_grid`), casos de uso (localizar, importar con versionado, activar cobertura), repositorio PostGIS, `GET /api/v1/territories/locate` con errores RFC 9457 y contratos de capas en import-linter. |
+| T-2.9 | Importación territorial desde el servicio ArcGIS oficial con `outSR=4326`, sin GDAL | T-2.8 | Hecha: CLI `import-medellin-territories`, 1 municipio, 23 comunas y corregimientos, 332 barrios y veredas. Idempotente. Tejelo (0504) → Castilla (05) → Medellín verificado por API con un punto calculado dentro del polígono oficial. La licencia sigue sin confirmar (T-1.9): solo uso local. |
 | T-2.10 | Módulo identity: usuarios, Argon2id, sesiones, CSRF, RBAC territorial, CLI del primer admin + tests | T-2.6 | Pendiente |
 | T-2.11 | Worker del outbox + tests | T-2.6 | Pendiente |
 | T-2.12 | `anti_abuse`: limitador de frecuencia, idempotencia; spike del desafío *proof-of-work* accesible | T-2.6 | Pendiente |

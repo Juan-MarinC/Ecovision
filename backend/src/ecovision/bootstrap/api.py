@@ -4,15 +4,25 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
-from ecovision.shared.infrastructure.config import get_settings
+from ecovision.bootstrap.errors import install_error_handlers
+from ecovision.modules.geospatial.api.router import build_router as geospatial_router
+from ecovision.modules.geospatial.application.use_cases import LocatePoint
+from ecovision.modules.geospatial.domain.model import TerritoryPath
+from ecovision.modules.geospatial.infrastructure.postgis_repository import (
+    PostgisTerritoryRepository,
+)
+from ecovision.shared.infrastructure.config import Settings, get_settings
 from ecovision.shared.infrastructure.db import database_is_ready, make_engine
 
 
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine: Engine | None = None, settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
     if engine is None:
-        engine = make_engine(get_settings().database_url.get_secret_value())
+        engine = make_engine(settings.database_url.get_secret_value())
+    db = engine
 
     app = FastAPI(title="EcoVision Medellín API", version="0.1.0")
+    install_error_handlers(app)
 
     @app.get("/health", tags=["ops"])
     def health() -> dict[str, str]:
@@ -22,7 +32,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     @app.get("/ready", tags=["ops"])
     def ready() -> JSONResponse:
         """Las dependencias están disponibles (readiness)."""
-        db_ok = database_is_ready(engine)
+        db_ok = database_is_ready(db)
         return JSONResponse(
             status_code=200 if db_ok else 503,
             content={
@@ -31,4 +41,12 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             },
         )
 
+    def locate(lat: float, lon: float) -> TerritoryPath:
+        with db.connect() as conn:
+            use_case = LocatePoint(
+                PostgisTerritoryRepository(conn), settings.territory_gap_tolerance_m
+            )
+            return use_case.execute(lat, lon)
+
+    app.include_router(geospatial_router(locate))
     return app

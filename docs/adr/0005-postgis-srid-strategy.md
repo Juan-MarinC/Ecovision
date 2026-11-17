@@ -26,3 +26,4 @@ Hay que asignar puntos a territorios (intersección), buscar duplicados por dist
 | 2026-11-17 | Propuesto | Versión inicial |
 | 2026-11-17 | **Aceptado** | Aceptación formal por el responsable del proyecto (puerta G1), sin objeciones. |
 | 2026-11-17 | Aceptado (riesgo confirmado) | La imagen `postgis/postgis:18-3.7` **no incluye EPSG:9377** en `spatial_ref_sys` (verificado). Cambio de implementación: la importación pedirá al servicio ArcGIS de la Alcaldía las geometrías ya reproyectadas (`outSR=4326`), con lo que se evita GDAL. Si falla, se reproyecta con ogr2ogr antes de cargar. La base de datos sigue trabajando solo en 4326. |
+| 2026-11-17 | Aceptado (verificado) | La importación real con `outSR=4326` funcionó (T-2.9): 356 polígonos cargados y GDAL no fue necesario. Las geometrías se normalizan con `ST_MakeValid` + `ST_CollectionExtract` + `ST_Multi` antes de guardarse. |

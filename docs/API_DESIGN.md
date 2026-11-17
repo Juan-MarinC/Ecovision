@@ -53,7 +53,7 @@ El contrato definitivo será el OpenAPI generado por FastAPI. Este documento es 
 |---|---|---|
 | GET | `/api/v1/categories` | Categorías activas, en orden de presentación: `[{code, name, help, icon, handling: "STANDARD"\|"SPECIAL", safety_warning?, emergency_notice?, subtypes?: [{code, name}]}]`. Los textos de advertencia vienen del servidor para poder corregirlos sin publicar una nueva versión del frontend (RN-27, RN-28). |
 | GET | `/api/v1/coverage` | Territorios que aceptan reportes: `[{id, name, level, bbox}]` y la geometría simplificada en GeoJSON (para dibujar la zona del piloto) |
-| GET | `/api/v1/territories/locate?lat=&lon=` | `{neighborhood:{id,name}, commune:{…}, municipality:{…}, reporting_enabled}`. Se usa en el paso 3 para confirmar "Estás en Tejelo". Con límite de frecuencia. |
+| GET | `/api/v1/territories/locate?lat=&lon=` | ✅ Implementado. `{neighborhood:{id,code,name}, commune:{…}, municipality:{…}, reporting_enabled}`. La cobertura se hereda: activar una comuna cubre sus barrios. Responde 404 `OUTSIDE_TERRITORY` fuera de todo territorio y 422 `VALIDATION_ERROR` con coordenadas inválidas. Se usa en el paso 3 para confirmar "Estás en Tejelo". Límite de frecuencia pendiente (T-2.12). |
 
 ### 2.2 Reportes
 

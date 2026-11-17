@@ -63,7 +63,7 @@ identity.users 1──* identity.sessions
 | id | uuid | PK |
 | level | text | NOT NULL CHECK (level IN ('METRO_AREA','MUNICIPALITY','COMMUNE','NEIGHBORHOOD')) |
 | subtype | text | p. ej. 'barrio','vereda','comuna','corregimiento' |
-| parent_id | uuid | FK → geo.territories(id), NULL solo si es METRO_AREA |
+| parent_id | uuid | FK → geo.territories(id). NULL permitido en METRO_AREA y, mientras no haya una fuente verificada del polígono del Valle de Aburrá, también en MUNICIPALITY (implementado en la migración 0002) |
 | official_code | text | NOT NULL (p. ej. '0504') |
 | name | text | NOT NULL |
 | geom | geometry(MultiPolygon,4326) | NOT NULL, CHECK (ST_IsValid(geom)) |
@@ -74,7 +74,8 @@ identity.users 1──* identity.sessions
 | valid_to | timestamptz | NULL = vigente |
 | reporting_enabled | boolean | NOT NULL DEFAULT false |
 
-Índices: `GIST (geom) WHERE valid_to IS NULL` · `UNIQUE (level, official_code, valid_from)` · `btree (parent_id)`.
+Índices (migración 0002): `GIST (geom)` y `GIST ((geom::geography))`, ambos `WHERE valid_to IS NULL` · `UNIQUE (level, parent_id, official_code, valid_from) NULLS NOT DISTINCT` · único parcial `(level, parent_id, official_code) WHERE valid_to IS NULL` (nunca dos versiones vigentes) · `btree (parent_id)`.
+Versionado: la versión vigente se identifica por nivel + código + fuente. Si cambian el nombre, la geometría o el padre, se cierra la anterior y se inserta otra, que conserva `reporting_enabled`.
 Nota: `official_code` solo es único dentro de su nivel y su municipio padre. Al expandirse a otros municipios se usará el código compuesto (DIVIPOLA del municipio + código local).
 
 ### 3.2 `media`

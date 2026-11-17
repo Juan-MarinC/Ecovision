@@ -64,3 +64,20 @@ forbidden_modules = [
   "ecovision.shared.infrastructure", "ecovision.bootstrap",
   "fastapi", "sqlalchemy", "pydantic", "pydantic_settings", "alembic", "psycopg", "geoalchemy2",
 ]
+
+[[tool.importlinter.contracts]]
+name = "geospatial: capas api|infrastructure -> application -> domain"
+type = "layers"
+layers = [
+  "ecovision.modules.geospatial.api | ecovision.modules.geospatial.infrastructure",
+  "ecovision.modules.geospatial.application",
+  "ecovision.modules.geospatial.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "geospatial: dominio y aplicación sin frameworks"
+type = "forbidden"
+source_modules = [
+  "ecovision.modules.geospatial.domain", "ecovision.modules.geospatial.application",
+]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "geoalchemy2", "psycopg"]

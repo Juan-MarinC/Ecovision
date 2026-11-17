@@ -23,6 +23,11 @@ Reglas del documento:
 - **Formatos de consulta:** JSON, GeoJSON y PBF. `maxRecordCount = 2000`, suficiente para los ~330 barrios y veredas, aunque conviene paginar igualmente.
 - **Comprobación del piloto:** existe el registro `nombre = "Tejelo"`, `codigo = "0504"`, `limitecomunacorregimientoid = "05"`, con `fecha_actualizacion` = 2014-12-17. Confirma barrio Tejelo, comuna 5.
 - **Limitaciones:** el servicio no declara licencia (`copyrightText` vacío o como marcador). Los datos de barrios tienen fecha de 2014. Hay que confirmar con la Alcaldía las condiciones de reutilización y la vigencia.
+- **Integración probada (2026-11-17, T-2.9):**
+  - El servidor rechaza con 403 el User-Agent por defecto de `curl`. Responde a un User-Agent honesto que identifica al proyecto. Nunca se suplanta un navegador.
+  - `outSR=4326` con `f=geojson` devuelve las geometrías ya reproyectadas. No hace falta GDAL (ADR-0005).
+  - Contenido: 1 municipio (código local `001`), 21 comunas y corregimientos con nombre más 2 áreas sin nombre (`SN01`, `SN02`), y 332 barrios y veredas (271 barrios, 61 veredas). No hay códigos duplicados ni nulos.
+  - **Calidad:** la unión de los barrios coincide con el área del municipio (376,22 km²). Los 330 barrios con nombre caben dentro de su comuna (con tolerancia de 5 m). Los barrios "Sin Nombre" `SN01` y `SN02` se salen de su comuna un 16,5 % y un 44 % en la fuente. Se importan tal cual y se reporta a la Alcaldía junto con T-1.9.
 
 ### 1.2 GeoMedellín Open Data (ArcGIS Hub) — "Límite barrio vereda catastral" — **Parcial**
 
