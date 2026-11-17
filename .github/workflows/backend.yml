@@ -33,6 +33,7 @@ jobs:
       DB_APP_PASSWORD: ci-app
       DATABASE_URL: postgresql+psycopg://ecovision_app:ci-app@127.0.0.1:5432/ecovision
       MIGRATOR_DATABASE_URL: postgresql+psycopg://ecovision_migrator:ci-migrator@127.0.0.1:5432/ecovision
+      HASH_SALT: ci-only-salt-not-secret
     defaults:
       run:
         working-directory: backend

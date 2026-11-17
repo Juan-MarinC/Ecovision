@@ -24,3 +24,4 @@ Los ciudadanos deben poder reportar sin registrarse. El personal (moderadores, a
 |---|---|---|
 | 2026-11-17 | Propuesto | Versión inicial |
 | 2026-11-17 | **Aceptado** | Aceptación formal por el responsable del proyecto (puerta G1), sin objeciones. |
+| 2026-11-17 | Aceptado (implementado, T-2.10) | Sesiones opacas con hash SHA-256 del token, Argon2id (argon2-cffi, perfil RFC 9106), CSRF por cabecera `X-CSRF-Token` y RBAC territorial. El login responde 200 (no 204) para poder devolver el token CSRF. Si el login falla, la transacción se confirma igualmente para que el contador de bloqueo y la auditoría persistan (cubierto por un test de integración). TOTP queda para F4. |

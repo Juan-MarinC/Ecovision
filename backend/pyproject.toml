@@ -13,6 +13,7 @@ dependencies = [
   "geoalchemy2>=0.21,<0.22",
   "alembic>=1.20,<1.21",
   "psycopg[binary]>=3.3,<3.4",
+  "argon2-cffi>=25.1,<26",
 ]
 
 [project.optional-dependencies]
@@ -59,7 +60,7 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "El kernel compartido no depende de infraestructura ni de frameworks"
 type = "forbidden"
-source_modules = ["ecovision.shared.kernel"]
+source_modules = ["ecovision.shared.kernel", "ecovision.shared.audit"]
 forbidden_modules = [
   "ecovision.shared.infrastructure", "ecovision.bootstrap",
   "fastapi", "sqlalchemy", "pydantic", "pydantic_settings", "alembic", "psycopg", "geoalchemy2",
@@ -73,6 +74,28 @@ layers = [
   "ecovision.modules.geospatial.application",
   "ecovision.modules.geospatial.domain",
 ]
+
+[[tool.importlinter.contracts]]
+name = "identity: capas api|infrastructure -> application -> domain"
+type = "layers"
+layers = [
+  "ecovision.modules.identity.api | ecovision.modules.identity.infrastructure",
+  "ecovision.modules.identity.application",
+  "ecovision.modules.identity.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "identity: dominio y aplicación sin frameworks"
+type = "forbidden"
+source_modules = [
+  "ecovision.modules.identity.domain", "ecovision.modules.identity.application",
+]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg", "argon2"]
+
+[[tool.importlinter.contracts]]
+name = "Los módulos no se importan entre sí (solo vía bootstrap/facades)"
+type = "independence"
+modules = ["ecovision.modules.geospatial", "ecovision.modules.identity"]
 
 [[tool.importlinter.contracts]]
 name = "geospatial: dominio y aplicación sin frameworks"

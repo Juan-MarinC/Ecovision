@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     migrator_database_url: SecretStr | None = None
     # [H] Distancia máxima para asignar un punto que cae en un hueco entre polígonos.
     territory_gap_tolerance_m: float = 25.0
+    # Sal para seudonimizar IPs y dispositivos (HMAC). Secreta y distinta por entorno.
+    # shortcut: sal fija, sin rotación; rotarla periódicamente antes del piloto (G4).
+    hash_salt: SecretStr
+    # Solo se desactiva en desarrollo local sobre http (la cookie Secure exige https).
+    session_cookie_secure: bool = True
 
 
 @lru_cache

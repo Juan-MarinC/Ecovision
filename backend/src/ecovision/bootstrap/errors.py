@@ -14,6 +14,17 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "OUTSIDE_TERRITORY": (404, "La ubicación está fuera de las zonas registradas"),
     "NOT_FOUND": (404, "No encontramos lo que buscas"),
     "INVALID_COORDINATES": (422, "La ubicación no es válida"),
+    "INVALID_CREDENTIALS": (
+        401,
+        "Correo o contraseña incorrectos, o la cuenta está bloqueada temporalmente",
+    ),
+    "NOT_AUTHENTICATED": (401, "Inicia sesión para continuar"),
+    "CSRF_FAILED": (403, "No pudimos verificar la solicitud. Recarga la página"),
+    "FORBIDDEN": (403, "No tienes permiso para esta acción"),
+    "INVALID_EMAIL": (422, "El correo electrónico no es válido"),
+    "WEAK_PASSWORD": (422, "La contraseña no cumple los requisitos"),
+    "EMAIL_ALREADY_REGISTERED": (409, "Ya existe un usuario con ese correo"),
+    "INVALID_ROLE_ASSIGNMENT": (422, "La asignación de rol no es válida"),
 }
 
 

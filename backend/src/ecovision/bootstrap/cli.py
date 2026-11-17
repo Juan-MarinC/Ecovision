@@ -2,9 +2,11 @@
 
 python -m ecovision.bootstrap.cli import-medellin-territories
 python -m ecovision.bootstrap.cli set-reporting NEIGHBORHOOD 0504 --enable
+python -m ecovision.bootstrap.cli create-admin --email admin@example.org
 """
 
 import argparse
+import getpass
 import sys
 
 from ecovision.modules.geospatial.application.use_cases import (
@@ -16,9 +18,16 @@ from ecovision.modules.geospatial.infrastructure.medellin_arcgis_feed import Med
 from ecovision.modules.geospatial.infrastructure.postgis_repository import (
     PostgisTerritoryRepository,
 )
+from ecovision.modules.identity.application.use_cases import CreateStaffUser
+from ecovision.modules.identity.domain.model import Role, RoleAssignment
+from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
+from ecovision.modules.identity.infrastructure.postgres_repositories import (
+    PostgresStaffUserRepository,
+)
+from ecovision.shared.infrastructure.audit_sql import SqlAuditLog
 from ecovision.shared.infrastructure.config import get_settings
 from ecovision.shared.infrastructure.db import make_engine
-from ecovision.shared.kernel import SystemClock
+from ecovision.shared.kernel import DomainError, SystemClock
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -29,21 +38,47 @@ def main(argv: list[str] | None = None) -> int:
     reporting.add_argument("level", choices=[lvl.value for lvl in TerritoryLevel])
     reporting.add_argument("code")
     reporting.add_argument("--enable", action=argparse.BooleanOptionalAction, required=True)
+    admin = sub.add_parser("create-admin", help="Crea un administrador (pide la contraseña)")
+    admin.add_argument("--email", required=True)
+    admin.add_argument("--name")
     args = parser.parse_args(argv)
 
+    password = None
+    if args.command == "create-admin":
+        # Nunca por argumento: quedaría en el historial de la terminal.
+        password = getpass.getpass("Contraseña (mínimo 12 caracteres): ")
+        if password != getpass.getpass("Repite la contraseña: "):
+            print("Las contraseñas no coinciden", file=sys.stderr)
+            return 2
+
     engine = make_engine(get_settings().database_url.get_secret_value())
-    with engine.begin() as conn:  # una sola transacción: todo o nada
-        repository = PostgisTerritoryRepository(conn)
-        if args.command == "import-medellin-territories":
-            report = ImportTerritories(repository, MedellinArcgisFeed(), SystemClock()).execute()
-            for level, counts in report.by_level.items():
-                print(f"{level}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
-        else:
-            n = SetReportingEnabled(repository).execute(
-                TerritoryLevel(args.level), args.code, args.enable
-            )
-            print(f"{n} territorio(s) actualizados: reporting_enabled={args.enable}")
-    engine.dispose()
+    try:
+        with engine.begin() as conn:  # una sola transacción: todo o nada
+            if args.command == "import-medellin-territories":
+                report = ImportTerritories(
+                    PostgisTerritoryRepository(conn), MedellinArcgisFeed(), SystemClock()
+                ).execute()
+                for level, counts in report.by_level.items():
+                    print(f"{level}: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+            elif args.command == "set-reporting":
+                n = SetReportingEnabled(PostgisTerritoryRepository(conn)).execute(
+                    TerritoryLevel(args.level), args.code, args.enable
+                )
+                print(f"{n} territorio(s) actualizados: reporting_enabled={args.enable}")
+            else:
+                assert password is not None
+                user_id = CreateStaffUser(
+                    PostgresStaffUserRepository(conn),
+                    Argon2Hasher(),
+                    SqlAuditLog(conn),
+                    SystemClock(),
+                ).execute(args.email, password, args.name, RoleAssignment(Role.ADMIN))
+                print(f"Administrador creado: {user_id}")
+    except DomainError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
     return 0
 
 
