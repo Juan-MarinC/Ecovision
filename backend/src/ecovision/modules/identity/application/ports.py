@@ -29,7 +29,10 @@ class SessionRecord:
 
 
 class StaffUserRepository(Protocol):
-    def by_email(self, email: Email) -> StaffUserRecord | None: ...
+    def by_email(self, email: Email, *, for_update: bool = False) -> StaffUserRecord | None:
+        """`for_update` bloquea la fila hasta el fin de la transacción: serializa los intentos
+        de login contra una misma cuenta para que el contador de fallos no pierda incrementos."""
+        ...
 
     def add(
         self,

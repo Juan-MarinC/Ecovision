@@ -95,7 +95,7 @@ class Login:
     ) -> LoginResult:
         now = self.clock.now()
         try:
-            user = self.users.by_email(Email(email))
+            user = self.users.by_email(Email(email), for_update=True)
         except InvalidEmail:
             user = None
 

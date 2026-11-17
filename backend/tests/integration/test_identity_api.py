@@ -116,3 +116,36 @@ def test_unknown_email_gets_the_same_generic_error(client: TestClient) -> None:
 
 def test_me_without_session_is_401(client: TestClient) -> None:
     assert client.get("/api/v1/admin/auth/me").status_code == 401
+
+
+def test_parallel_failed_logins_cannot_bypass_the_lockout(
+    admin_email: str, app_engine: Engine
+) -> None:
+    """Intentos simultáneos contra la misma cuenta: no se pierden incrementos del contador y,
+    una vez bloqueada, ningún intento más llega a probar la contraseña."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from ecovision.bootstrap.identity import SqlIdentityGateway
+    from ecovision.modules.identity.domain.model import InvalidCredentials
+
+    gateway = SqlIdentityGateway(app_engine, b"test-salt", Argon2Hasher())
+
+    def attempt(_: int) -> None:
+        with pytest.raises(InvalidCredentials):
+            gateway.login(admin_email, "contraseña equivocada", None, None)
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        list(pool.map(attempt, range(10)))
+
+    with app_engine.connect() as conn:
+        row = conn.execute(
+            text("""
+            SELECT u.failed_logins,
+                   (SELECT count(*) FROM audit.audit_log a WHERE a.actor_id = u.id
+                     AND a.action = 'LOGIN_FAILED' AND a.after->>'reason' = 'bad_password')
+                     AS password_checks
+            FROM identity.users u WHERE u.email = :e"""),
+            {"e": admin_email},
+        ).one()
+    assert row.failed_logins == 5
+    assert row.password_checks == 5  # los otros 5 se rechazan por bloqueo, sin probar la clave

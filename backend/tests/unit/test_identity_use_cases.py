@@ -61,7 +61,7 @@ class FakeUsers:
         self.by_id: dict[UUID, StaffUserRecord] = {}
         self.assignments: dict[UUID, list[RoleAssignment]] = {}
 
-    def by_email(self, email: Email) -> StaffUserRecord | None:
+    def by_email(self, email: Email, *, for_update: bool = False) -> StaffUserRecord | None:
         return next((u for u in self.by_id.values() if u.email == email.value), None)
 
     def add(

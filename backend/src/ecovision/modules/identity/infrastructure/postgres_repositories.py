@@ -7,18 +7,19 @@ from ecovision.modules.identity.application.ports import SessionRecord, StaffUse
 from ecovision.modules.identity.domain.model import Email, Role, RoleAssignment
 from ecovision.shared.kernel import new_id
 
+_USER_BY_EMAIL = """SELECT id, email::text AS email, password_hash, status = 'ACTIVE' AS active,
+                           failed_logins, locked_until
+                    FROM identity.users WHERE email = :email"""
+_USER_BY_EMAIL_LOCKED = _USER_BY_EMAIL + " FOR UPDATE"  # noqa: S608 - solo literales constantes
+
 
 class PostgresStaffUserRepository:
     def __init__(self, connection: Connection) -> None:
         self._conn = connection
 
-    def by_email(self, email: Email) -> StaffUserRecord | None:
-        row = self._conn.execute(
-            text("""SELECT id, email::text AS email, password_hash, status = 'ACTIVE' AS active,
-                           failed_logins, locked_until
-                    FROM identity.users WHERE email = :email"""),
-            {"email": email.value},
-        ).one_or_none()
+    def by_email(self, email: Email, *, for_update: bool = False) -> StaffUserRecord | None:
+        query = _USER_BY_EMAIL_LOCKED if for_update else _USER_BY_EMAIL
+        row = self._conn.execute(text(query), {"email": email.value}).one_or_none()
         return StaffUserRecord(**row._mapping) if row else None
 
     def add(
