@@ -46,3 +46,6 @@ def enforce(counter: RateCounter, rule: RateRule, subject: str, now: datetime) -
 
 LOGIN_PER_IP = RateRule("login-ip", limit=10, window=timedelta(minutes=15))
 LOCATE_PER_IP = RateRule("locate-ip", limit=60, window=timedelta(minutes=1))
+REPORT_PER_IP = RateRule("report-ip", limit=10, window=timedelta(hours=1))
+REPORT_PER_DEVICE = RateRule("report-device", limit=5, window=timedelta(hours=1))
+REPORT_PHOTO_PER_IP = RateRule("report-photo-ip", limit=20, window=timedelta(hours=1))

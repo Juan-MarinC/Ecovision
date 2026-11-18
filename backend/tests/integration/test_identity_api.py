@@ -52,7 +52,7 @@ def client(app_engine: Engine) -> TestClient:
     return TestClient(create_app(app_engine, settings))
 
 
-def test_login_me_logout_flow(client: TestClient, admin_email: str) -> None:
+def test_login_me_logout_flow(client: TestClient, admin_email: str, app_engine: Engine) -> None:
     response = client.post(
         "/api/v1/admin/auth/login", json={"email": admin_email.upper(), "password": PASSWORD}
     )
@@ -64,6 +64,16 @@ def test_login_me_logout_flow(client: TestClient, admin_email: str) -> None:
     assert response.json()["user"]["roles"][0]["role"] == "ADMIN"
 
     assert client.get("/api/v1/admin/auth/me").json()["email"] == admin_email
+
+    # La auditoría del login guarda el mismo request_id que vio el cliente (trazabilidad).
+    rid = response.headers["x-request-id"]
+    with app_engine.connect() as conn:
+        audited = conn.execute(
+            text("""SELECT count(*) FROM audit.audit_log
+            WHERE action = 'LOGIN_SUCCEEDED' AND request_id = :r"""),
+            {"r": rid},
+        ).scalar_one()
+    assert audited == 1
 
     no_csrf = client.post("/api/v1/admin/auth/logout")
     assert no_csrf.status_code == 403

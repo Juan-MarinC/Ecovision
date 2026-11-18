@@ -33,7 +33,46 @@ services:
       - storage-data:/data
       - ./infra/seaweedfs/entrypoint.sh:/entrypoint.sh:ro
     ports:
-      - "127.0.0.1:8333:8333"
+      - "127.0.0.1:${S3_HOST_PORT:-8333}:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Tarea única: migraciones y buckets. La API y el worker esperan a que termine bien.
+  migrate:
+    build: ./backend
+    image: ecovision-backend:local
+    environment: &backend-env
+      DATABASE_URL: postgresql+psycopg://ecovision_app:${DB_APP_PASSWORD:?}@db:5432/${POSTGRES_DB:?}
+      MIGRATOR_DATABASE_URL: postgresql+psycopg://ecovision_migrator:${DB_MIGRATOR_PASSWORD:?}@db:5432/${POSTGRES_DB:?}
+      HASH_SALT: ${HASH_SALT:?}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      S3_ENDPOINT_URL: http://storage:8333
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+    command: ["sh", "-c", "alembic upgrade head && python -m ecovision.bootstrap.cli init-storage"]
+    depends_on:
+      db: { condition: service_healthy }
+      storage: { condition: service_healthy }
+
+  api:
+    image: ecovision-backend:local
+    restart: unless-stopped
+    environment: *backend-env
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-58000}:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    image: ecovision-backend:local
+    restart: unless-stopped
+    environment: *backend-env
+    command: ["python", "-m", "ecovision.bootstrap.worker"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
 volumes:
   db-data:

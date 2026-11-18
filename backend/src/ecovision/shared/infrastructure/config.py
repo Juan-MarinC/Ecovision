@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     media_private_bucket: str = "media-private"
     # Lectura pública anónima (infra/seaweedfs/entrypoint.sh): solo teselas del mapa base.
     tiles_bucket: str = "tiles"
+    # [H] Tamaño de la celda para la ubicación pública aproximada (Q-15 pendiente).
+    public_location_cell_m: float = 50.0
 
 
 @lru_cache

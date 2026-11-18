@@ -1,11 +1,16 @@
 """Composition root HTTP. Arranque: uvicorn ecovision.bootstrap.api:create_app --factory"""
 
-from fastapi import FastAPI
+import re
+import uuid
+from collections.abc import Awaitable, Callable
+
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
 from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.identity import SqlIdentityGateway
+from ecovision.bootstrap.reports import SqlReportsGateway
 from ecovision.modules.geospatial.api.router import build_router as geospatial_router
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
 from ecovision.modules.geospatial.domain.model import TerritoryPath
@@ -14,12 +19,19 @@ from ecovision.modules.geospatial.infrastructure.postgis_repository import (
 )
 from ecovision.modules.identity.api.router import build_router as identity_router
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
+from ecovision.modules.reports.api.router import build_router as reports_router
 from ecovision.shared.anti_abuse import LOCATE_PER_IP, enforce
 from ecovision.shared.infrastructure.config import Settings, get_settings
 from ecovision.shared.infrastructure.db import database_is_ready, make_engine
+from ecovision.shared.infrastructure.observability import request_id_var
 from ecovision.shared.infrastructure.pseudonymize import pseudonymize
 from ecovision.shared.infrastructure.rate_counter_sql import SqlRateCounter
+from ecovision.shared.infrastructure.s3_storage import S3Storage
 from ecovision.shared.kernel import SystemClock
+
+# Se acepta el X-Request-Id del cliente solo si es inocuo (evita inyección en los logs).
+_SAFE_REQUEST_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+MAX_REQUEST_BYTES = 12 * 1024 * 1024
 
 
 def create_app(engine: Engine | None = None, settings: Settings | None = None) -> FastAPI:
@@ -30,6 +42,40 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
 
     app = FastAPI(title="EcoVision Medellín API", version="0.1.0")
     install_error_handlers(app)
+    storage = S3Storage(
+        settings.s3_endpoint_url,
+        settings.s3_access_key.get_secret_value(),
+        settings.s3_secret_key.get_secret_value(),
+    )
+
+    @app.middleware("http")
+    async def request_id(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # Tope temprano por Content-Length (fotos de hasta 10 MB más el formulario).
+        # shortcut: no cubre cuerpos sin Content-Length; el proxy (F3) debe limitar también.
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > MAX_REQUEST_BYTES:
+            return JSONResponse(
+                {
+                    "type": "about:blank",
+                    "title": "La foto es demasiado grande",
+                    "status": 413,
+                    "code": "FILE_TOO_LARGE",
+                    "detail": "El envío supera el tamaño permitido",
+                },
+                status_code=413,
+                media_type="application/problem+json",
+            )
+        incoming = request.headers.get("x-request-id", "")
+        rid = incoming if _SAFE_REQUEST_ID.match(incoming) else uuid.uuid4().hex
+        token = request_id_var.set(rid)
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
+        response.headers["X-Request-Id"] = rid
+        return response
 
     @app.get("/health", tags=["ops"])
     def health() -> dict[str, str]:
@@ -39,12 +85,16 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
     @app.get("/ready", tags=["ops"])
     def ready() -> JSONResponse:
         """Las dependencias están disponibles (readiness)."""
-        db_ok = database_is_ready(db)
+        checks = {
+            "database": database_is_ready(db),
+            "storage": storage.is_ready(settings.media_private_bucket),
+        }
+        ok = all(checks.values())
         return JSONResponse(
-            status_code=200 if db_ok else 503,
+            status_code=200 if ok else 503,
             content={
-                "status": "ok" if db_ok else "unavailable",
-                "checks": {"database": "up" if db_ok else "down"},
+                "status": "ok" if ok else "unavailable",
+                "checks": {k: "up" if v else "down" for k, v in checks.items()},
             },
         )
 
@@ -66,4 +116,14 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
 
     identity = SqlIdentityGateway(db, salt, Argon2Hasher())
     app.include_router(identity_router(identity, settings.session_cookie_secure))
+
+    reports = SqlReportsGateway(
+        db,
+        storage,
+        salt,
+        settings.media_private_bucket,
+        settings.territory_gap_tolerance_m,
+        settings.public_location_cell_m,
+    )
+    app.include_router(reports_router(reports))
     return app

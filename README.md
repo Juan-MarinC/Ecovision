@@ -11,12 +11,13 @@ Requisitos: Docker y Python 3.14.
 
 ```bash
 cp .env.example .env        # cambia todas las contraseñas
-docker compose up -d        # PostgreSQL 18 + PostGIS 3.7 (puerto 55432) y SeaweedFS S3 (puerto 8333)
+docker compose up -d --build   # BD (55432), S3 (8333), migraciones + buckets, API (58000) y worker
+curl http://127.0.0.1:58000/ready
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # en Linux/macOS: .venv/bin/
 .venv/Scripts/alembic upgrade head
 .venv/Scripts/pytest -q
-.venv/Scripts/uvicorn ecovision.bootstrap.api:create_app --factory --reload
+.venv/Scripts/uvicorn ecovision.bootstrap.api:create_app --factory --reload --port 58001
 ```
 
 Límites territoriales oficiales de Medellín (Alcaldía; licencia por confirmar, solo uso local):
@@ -44,6 +45,6 @@ Buckets (fotos privadas y teselas públicas), mapa base y worker del outbox:
 
 El mapa base usa datos © OpenStreetMap contributors (ODbL): la atribución debe verse en el mapa.
 
-La base de datos usa el puerto 55432 para no chocar con un PostgreSQL local; se puede cambiar con `DB_HOST_PORT`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
+Puertos locales, elegidos para no chocar con otros servicios y configurables: base de datos 55432 (`DB_HOST_PORT`), S3 8333 (`S3_HOST_PORT`) y API 58000 (`API_HOST_PORT`). Para desarrollar con recarga en caliente, ejecuta uvicorn desde el venv en lugar del contenedor `api`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
 
 Comprobaciones de calidad (también las ejecuta CI): `ruff check .`, `ruff format --check .`, `mypy`, `lint-imports`, `pip-audit --skip-editable`.

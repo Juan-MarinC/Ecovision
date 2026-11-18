@@ -33,3 +33,37 @@ def test_invalid_coordinates_return_problem_json_before_touching_the_database() 
     body = response.json()
     assert body["code"] == "VALIDATION_ERROR"
     assert body["errors"][0]["field"] == "lat"
+
+
+def test_every_response_carries_a_safe_request_id() -> None:
+    client = _client_with_unreachable_db()
+    generated = client.get("/health").headers["x-request-id"]
+    assert len(generated) == 32
+    assert (
+        client.get("/health", headers={"X-Request-Id": "abc-123"}).headers["x-request-id"]
+        == "abc-123"
+    )
+    injected = client.get("/health", headers={"X-Request-Id": "x\nFAKE LOG LINE"})
+    assert injected.headers["x-request-id"] != "x\nFAKE LOG LINE"  # se reemplaza
+
+
+def test_media_errors_map_to_http_status() -> None:
+    from fastapi import FastAPI
+
+    from ecovision.bootstrap.errors import install_error_handlers
+    from ecovision.shared.media import ImageTooLarge, UnsupportedImageType
+
+    app = FastAPI()
+    install_error_handlers(app)
+
+    @app.get("/type")
+    def bad_type() -> None:
+        raise UnsupportedImageType("no es imagen")
+
+    @app.get("/size")
+    def too_big() -> None:
+        raise ImageTooLarge("grande")
+
+    client = TestClient(app)
+    assert client.get("/type").status_code == 415
+    assert client.get("/size").status_code == 413

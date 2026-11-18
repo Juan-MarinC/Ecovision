@@ -2,7 +2,7 @@ from typing import Any
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 
 class S3Storage:
@@ -19,8 +19,17 @@ class S3Storage:
                 s3={"addressing_style": "path"},
                 signature_version="s3v4",
                 retries={"max_attempts": 3},
+                connect_timeout=3,
+                read_timeout=30,
             ),
         )
+
+    def is_ready(self, bucket: str) -> bool:
+        try:
+            self._client.head_bucket(Bucket=bucket)
+        except BotoCoreError, ClientError:
+            return False
+        return True
 
     def ensure_bucket(self, bucket: str) -> None:
         try:

@@ -72,3 +72,5 @@ jobs:
         run: pytest -q
       - name: Auditoría de dependencias
         run: pip-audit --skip-editable
+      - name: Imagen Docker del backend
+        run: docker build -t ecovision-backend:ci .

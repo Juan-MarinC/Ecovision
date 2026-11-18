@@ -27,6 +27,15 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "EMAIL_ALREADY_REGISTERED": (409, "Ya existe un usuario con ese correo"),
     "INVALID_ROLE_ASSIGNMENT": (422, "La asignación de rol no es válida"),
     "RATE_LIMITED": (429, "Demasiadas solicitudes seguidas"),
+    "UNSUPPORTED_MEDIA_TYPE": (415, "Solo se aceptan fotos JPEG, PNG o WebP"),
+    "FILE_TOO_LARGE": (413, "La foto es demasiado grande"),
+    "INVALID_IMAGE": (422, "No pudimos leer la foto"),
+    "OUT_OF_COVERAGE": (422, "Por ahora no recibimos reportes en esta zona"),
+    "CATEGORY_INACTIVE": (422, "Elige una de las opciones disponibles"),
+    "INVALID_REPORT": (422, "Revisa los datos del reporte"),
+    "INVALID_REPORTER_TOKEN": (403, "No pudimos confirmar que este reporte es tuyo"),
+    "REPORT_CLOSED": (409, "Este reporte ya fue revisado"),
+    "IDEMPOTENCY_CONFLICT": (409, "Este envío ya se hizo con otros datos"),
 }
 
 

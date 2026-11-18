@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from ecovision.shared.audit import ActorType
+from ecovision.shared.infrastructure.observability import request_id_var
 
 
 class SqlAuditLog:
@@ -12,7 +13,7 @@ class SqlAuditLog:
 
     def __init__(self, connection: Connection, request_id: str | None = None) -> None:
         self._conn = connection
-        self._request_id = request_id
+        self._request_id = request_id or request_id_var.get()
 
     def record(
         self,

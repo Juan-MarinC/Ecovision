@@ -14,7 +14,7 @@ pytestmark = pytest.mark.integration
 def test_ready_is_ok_against_real_database(app_engine: Engine) -> None:
     response = TestClient(create_app(app_engine)).get("/ready")
     assert response.status_code == 200
-    assert response.json()["checks"]["database"] == "up"
+    assert response.json()["checks"] == {"database": "up", "storage": "up"}
 
 
 def test_app_role_can_append_to_audit_log(app_engine: Engine) -> None:

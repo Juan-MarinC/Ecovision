@@ -37,7 +37,15 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - Mapa base elegido (T-1.6) y proveedor de almacenamiento S3 preseleccionado.
 
 ## F2 — Infraestructura y backend base
-**Depende de:** F1 y las puertas G1, G2 y G3 (superadas). **Prioridad:** crítica. **Estado: desbloqueada, a la espera de la orden de inicio.** Se ejecuta en la etapa 0 de ADR-0013 (local, coste 0, datos sintéticos).
+**Depende de:** F1 y las puertas G1, G2 y G3 (superadas). **Prioridad:** crítica. **Estado: ✅ CERRADA el 2026-11-17** (etapa 0 de ADR-0013: local, coste 0, datos sintéticos).
+
+**Verificación de los criterios (2026-11-17):**
+- ✅ `docker compose up` desde cero levanta db, storage, migrate, api y worker; `/ready` → 200 con BD y S3 (verificado en un proyecto desechable).
+- ✅ Importación oficial: Tejelo (0504) → Castilla (05). Lo cubre un test de integración, que se omite si los datos no están importados.
+- ✅ Login con Argon2id, cookie y CSRF, y RBAC territorial con tests (Castilla cubre Tejelo, no Robledo). Bloqueo resistente a concurrencia.
+- ✅ Foto con EXIF GPS guardada sin metadatos (test contra SeaweedFS). `UNSUPPORTED_MEDIA_TYPE` → 415 (test). El endpoint de subida llega en F3.
+- 🟡 CI: workflows escritos y todo verificado en local (80 tests, lint, tipos, 6 contratos, pip-audit, licencias, gitleaks, imagen Docker). **No ejecutado en GitHub porque no hay repositorio remoto.**
+- Movido a F3, con justificación en TASKS: UoW/EventBus (primer evento entre módulos), idempotencia, desafío antibots, categorías y proxy. A F4: fuentes, sprites y CORS del mapa.
 **Alcance:** repositorio y monorepo; Docker Compose (PostGIS, almacenamiento S3, API, worker, proxy); esqueleto hexagonal con `shared/` e import-linter; Alembic con schemas y roles; módulo **identity** (login, sesiones, RBAC territorial, CLI del primer admin); módulo **geospatial** (importación de barrios y comunas de Medellín, `locate`); `shared/media` (validación y recodificación de imágenes); `audit`; `outbox` + worker; CI completo.
 **Criterios de aceptación:**
 - `docker compose up` levanta todo y `/ready` responde OK.
@@ -47,6 +55,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - CI en verde: lint, tipos, import-linter, tests unitarios y de integración contra PostGIS, migraciones sobre una base vacía.
 
 ## F3 — Portal ciudadano: reporte
+**Estado: 🟡 en curso desde el 2026-11-17.** Backend de reportes hecho (T-3.1 a T-3.3). Pendientes: frontend PWA (T-3.4 a T-3.9), desafío antibots, proxy y prueba con usuarios (T-3.10).
 **Depende de:** F2. **Prioridad:** crítica.
 **Alcance:** `citizen-web` (PWA): inicio con las 3 acciones, flujo de 4 pasos con las 5 categorías, advertencia de seguridad para residuos especiales (RN-27, RN-28), pantalla informativa para animales muertos (RN-32), casilla opcional de consentimiento para la IA (RN-33), cámara/galería con alternativa, GPS con alternativa manual en el mapa, borrador en IndexedDB, compresión en el cliente, código del reporte (copiar y compartir), consulta por código, control de tamaño de texto. Backend: `POST /reports`, `GET /reports/{code}`, `POST /reports/{code}/photos`, categorías, cobertura, antiabuso e idempotencia.
 **Criterios de aceptación:**

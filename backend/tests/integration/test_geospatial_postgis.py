@@ -166,3 +166,23 @@ def test_locate_endpoint(app_engine: Engine, source_name: str) -> None:
     assert outside.status_code == 404
     assert outside.headers["content-type"].startswith("application/problem+json")
     assert outside.json()["code"] == "OUTSIDE_TERRITORY"
+
+
+def test_official_tejelo_polygon_resolves_to_tejelo_castilla(app_engine: Engine) -> None:
+    """Criterio de F2 con los datos oficiales de la Alcaldía. Se omite si no se importaron
+    (p. ej., en CI): `python -m ecovision.bootstrap.cli import-medellin-territories`."""
+    with app_engine.connect() as conn:
+        row = conn.execute(
+            text("""
+            SELECT ST_Y(p) AS lat, ST_X(p) AS lon FROM (
+              SELECT ST_PointOnSurface(t.geom) AS p FROM geo.territories t
+              JOIN geo.data_sources s ON s.id = t.source_id
+              WHERE t.level = 'NEIGHBORHOOD' AND t.official_code = '0504'
+                AND t.valid_to IS NULL AND s.name LIKE 'Alcaldía de Medellín%') x
+        """)
+        ).one_or_none()
+        if row is None:
+            pytest.skip("Límites oficiales de Medellín no importados")
+        path = PostgisTerritoryRepository(conn).locate(GeoPoint(row.lat, row.lon), 25)
+    assert path is not None
+    assert (path.neighborhood.name, path.commune.official_code) == ("Tejelo", "05")

@@ -12,6 +12,7 @@ import time
 
 from ecovision.shared.infrastructure.config import get_settings
 from ecovision.shared.infrastructure.db import make_engine
+from ecovision.shared.infrastructure.observability import configure_logging
 from ecovision.shared.infrastructure.outbox_sql import OutboxDispatcher
 from ecovision.shared.kernel import SystemClock
 from ecovision.shared.outbox import Handler
@@ -25,7 +26,7 @@ log = logging.getLogger("ecovision.worker")
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging()
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

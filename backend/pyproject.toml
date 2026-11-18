@@ -16,6 +16,7 @@ dependencies = [
   "argon2-cffi>=25.1,<26",
   "pillow>=13.0,<14",
   "boto3>=1.44,<2",
+  "python-multipart>=0.0.34,<0.1",  # formularios multipart (fotos) en FastAPI
 ]
 
 [project.optional-dependencies]
@@ -103,9 +104,26 @@ source_modules = [
 forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg", "argon2"]
 
 [[tool.importlinter.contracts]]
+name = "reports: capas api|infrastructure -> application -> domain"
+type = "layers"
+layers = [
+  "ecovision.modules.reports.api | ecovision.modules.reports.infrastructure",
+  "ecovision.modules.reports.application",
+  "ecovision.modules.reports.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "reports: dominio y aplicación sin frameworks"
+type = "forbidden"
+source_modules = ["ecovision.modules.reports.domain", "ecovision.modules.reports.application"]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg", "PIL", "boto3"]
+
+[[tool.importlinter.contracts]]
 name = "Los módulos no se importan entre sí (solo vía bootstrap/facades)"
 type = "independence"
-modules = ["ecovision.modules.geospatial", "ecovision.modules.identity"]
+modules = [
+  "ecovision.modules.geospatial", "ecovision.modules.identity", "ecovision.modules.reports",
+]
 
 [[tool.importlinter.contracts]]
 name = "geospatial: dominio y aplicación sin frameworks"
