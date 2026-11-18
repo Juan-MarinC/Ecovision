@@ -1,0 +1,44 @@
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vitest/config";
+import { VitePWA } from "vite-plugin-pwa";
+
+// En desarrollo la API y las teselas se sirven por el mismo origen (sin CORS), igual que hará
+// el proxy en producción (ARCHITECTURE §1).
+const proxy = {
+  "/api": "http://127.0.0.1:58000",
+  "/tiles": "http://127.0.0.1:8333",
+};
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: "autoUpdate",
+      manifest: {
+        name: "EcoVision Medellín",
+        short_name: "EcoVision",
+        description: "Reporta basura en el espacio público y ayuda a recuperar tu barrio.",
+        lang: "es-CO",
+        start_url: "/",
+        display: "standalone",
+        background_color: "#ffffff",
+        theme_color: "#14532d",
+        icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+      },
+      workbox: {
+        // Solo la "cáscara" de la app; la API y las teselas nunca se cachean aquí.
+        navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//],
+        globPatterns: ["**/*.{js,css,html,svg}"],
+        // El mapa (~1 MB) no se precachea: gastaría datos móviles de quien quizá nunca lo abra.
+        globIgnores: ["**/LocationPicker-*"],
+      },
+    }),
+  ],
+  // MapLibre es grande pero va en un chunk aparte que solo se carga en el paso 3.
+  build: { chunkSizeWarningLimit: 1200 },
+  server: { port: 5173, strictPort: true, proxy },
+  preview: { port: 4173, strictPort: true, proxy },
+  test: { environment: "jsdom", setupFiles: ["./src/test-setup.ts"], exclude: ["e2e/**", "node_modules/**"] },
+});

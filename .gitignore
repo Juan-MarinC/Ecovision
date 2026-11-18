@@ -33,3 +33,7 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Resultados de Playwright
+test-results/
+playwright-report/

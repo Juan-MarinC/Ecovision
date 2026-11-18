@@ -55,7 +55,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - CI en verde: lint, tipos, import-linter, tests unitarios y de integración contra PostGIS, migraciones sobre una base vacía.
 
 ## F3 — Portal ciudadano: reporte
-**Estado: 🟡 en curso desde el 2026-11-17.** Backend de reportes hecho (T-3.1 a T-3.3). Pendientes: frontend PWA (T-3.4 a T-3.9), desafío antibots, proxy y prueba con usuarios (T-3.10).
+**Estado: 🟡 en curso desde el 2026-11-17.** Backend (T-3.1 a T-3.3) y PWA ciudadana (T-3.4 a T-3.9) hechos y verificados en local. Pendientes: desafío antibots, `GET /coverage`, proxy de producción, E2E en CI y **prueba con al menos 5 usuarios reales (T-3.10)**, que requiere personas y no se puede automatizar.
 **Depende de:** F2. **Prioridad:** crítica.
 **Alcance:** `citizen-web` (PWA): inicio con las 3 acciones, flujo de 4 pasos con las 5 categorías, advertencia de seguridad para residuos especiales (RN-27, RN-28), pantalla informativa para animales muertos (RN-32), casilla opcional de consentimiento para la IA (RN-33), cámara/galería con alternativa, GPS con alternativa manual en el mapa, borrador en IndexedDB, compresión en el cliente, código del reporte (copiar y compartir), consulta por código, control de tamaño de texto. Backend: `POST /reports`, `GET /reports/{code}`, `POST /reports/{code}/photos`, categorías, cobertura, antiabuso e idempotencia.
 **Criterios de aceptación:**

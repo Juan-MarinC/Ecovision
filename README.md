@@ -47,4 +47,14 @@ El mapa base usa datos © OpenStreetMap contributors (ODbL): la atribución debe
 
 Puertos locales, elegidos para no chocar con otros servicios y configurables: base de datos 55432 (`DB_HOST_PORT`), S3 8333 (`S3_HOST_PORT`) y API 58000 (`API_HOST_PORT`). Para desarrollar con recarga en caliente, ejecuta uvicorn desde el venv en lugar del contenedor `api`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
 
+Portal ciudadano (PWA), con la API y el almacenamiento levantados:
+
+```bash
+cd frontend/citizen-web
+npm install
+npm run dev      # http://127.0.0.1:5173 (redirige /api y /tiles al backend local)
+npm test         # Vitest
+npm run e2e      # Playwright + axe con el Edge del sistema (PW_CHANNEL=chromium para otro)
+```
+
 Comprobaciones de calidad (también las ejecuta CI): `ruff check .`, `ruff format --check .`, `mypy`, `lint-imports`, `pip-audit --skip-editable`.

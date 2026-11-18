@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+/* Identidad (UX §2). Contrastes WCAG medidos: blanco sobre brand-700 (botones) 7,13:1;
+   sobre brand-800 (cabecera) 9,11:1; muted sobre blanco 7,56:1; blanco sobre brand-600 5,02:1. */
+@theme {
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-600: #15803d;
+  --color-brand-700: #166534;
+  --color-brand-800: #14532d;
+  --color-ink: #1f2937;
+  --color-muted: #4b5563;
+}
+
+/* Texto base 18 px (UX §8) escalable por el ciudadano: html[data-text="lg|xl"]. */
+html { font-size: 112.5%; }
+html[data-text="lg"] { font-size: 131.25%; }
+html[data-text="xl"] { font-size: 150%; }
+
+body { @apply bg-white text-ink antialiased; }
+
+/* Foco siempre visible para navegación por teclado (WCAG 2.4.7 / 2.4.11). */
+:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+/* Los títulos reciben el foco por programa (para el lector de pantalla), no por el usuario. */
+h1[tabindex="-1"]:focus-visible { outline: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
