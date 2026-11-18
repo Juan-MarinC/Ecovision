@@ -63,6 +63,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const getCategories = () => request<Category[]>("/api/v1/categories");
 
+export type CoverageArea = { id: string; level: string; name: string; bbox: [number, number, number, number] };
+export const getCoverage = () => request<CoverageArea[]>("/api/v1/coverage");
+
 export const locate = (lat: number, lon: number) =>
   request<Place>(`/api/v1/territories/locate?lat=${lat}&lon=${lon}`);
 

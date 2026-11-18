@@ -1,14 +1,26 @@
-import { useRef, useState } from "react";
-import { Heading, LinkButton } from "../components/ui";
+import { useEffect, useRef, useState } from "react";
+import { type CoverageArea, getCoverage } from "../api";
+import { Alert, Heading, LinkButton } from "../components/ui";
 import { navigate } from "../router";
 
 /** Pantalla 1 (UX §4): tres acciones principales; sin estadísticas ni herramientas complejas. */
 export function Home() {
   const [code, setCode] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const [coverage, setCoverage] = useState<CoverageArea[] | null>(null);
+  useEffect(() => {
+    getCoverage().then(setCoverage).catch(() => setCoverage(null));
+  }, []);
   return (
     <div className="space-y-6">
       <Heading>Entre todos podemos recuperar nuestros espacios</Heading>
+      {coverage && (
+        <Alert kind="info">
+          {coverage.length
+            ? `Por ahora recibimos reportes en: ${coverage.map((a) => a.name).join(", ")}.`
+            : "Muy pronto empezaremos a recibir reportes en el barrio piloto."}
+        </Alert>
+      )}
       <nav aria-label="Acciones principales" className="space-y-3">
         <LinkButton to="/reportar" variant="primary">
           <span aria-hidden="true" className="mr-2">📷</span>Reportar basura

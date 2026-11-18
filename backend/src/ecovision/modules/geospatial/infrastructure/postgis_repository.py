@@ -8,6 +8,7 @@ from sqlalchemy import Connection, text
 
 from ecovision.modules.geospatial.application.ports import VersionOutcome
 from ecovision.modules.geospatial.domain.model import (
+    CoverageArea,
     DataSource,
     GeoPoint,
     TerritoryFeature,
@@ -159,3 +160,14 @@ class PostgisTerritoryRepository:
             {"enabled": enabled, "level": level.value, "code": code},
         )
         return result.rowcount
+
+    def coverage(self) -> list[CoverageArea]:
+        rows = self._conn.execute(
+            text("""
+            SELECT id, level, name, ST_XMin(geom), ST_YMin(geom), ST_XMax(geom), ST_YMax(geom)
+            FROM geo.territories WHERE valid_to IS NULL AND reporting_enabled
+            ORDER BY level, name""")
+        ).all()
+        return [
+            CoverageArea(r[0], TerritoryLevel(r[1]), r[2], (r[3], r[4], r[5], r[6])) for r in rows
+        ]

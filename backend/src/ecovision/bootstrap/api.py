@@ -13,7 +13,7 @@ from ecovision.bootstrap.identity import SqlIdentityGateway
 from ecovision.bootstrap.reports import SqlReportsGateway
 from ecovision.modules.geospatial.api.router import build_router as geospatial_router
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
-from ecovision.modules.geospatial.domain.model import TerritoryPath
+from ecovision.modules.geospatial.domain.model import CoverageArea, TerritoryPath
 from ecovision.modules.geospatial.infrastructure.postgis_repository import (
     PostgisTerritoryRepository,
 )
@@ -112,7 +112,11 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
             )
             return use_case.execute(lat, lon)
 
-    app.include_router(geospatial_router(locate))
+    def coverage() -> list[CoverageArea]:
+        with db.connect() as conn:
+            return PostgisTerritoryRepository(conn).coverage()
+
+    app.include_router(geospatial_router(locate, coverage))
 
     identity = SqlIdentityGateway(db, salt, Argon2Hasher())
     app.include_router(identity_router(identity, settings.session_cookie_secure))

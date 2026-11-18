@@ -7,14 +7,18 @@ export default defineConfig({
   timeout: 60_000,
   use: {
     ...devices["Pixel 7"],
-    channel: process.env.PW_CHANNEL ?? "msedge",
-    baseURL: "http://127.0.0.1:5173",
+    // Local: el Edge del sistema. En CI (CI=true): el Chromium de Playwright.
+    channel: process.env.PW_CHANNEL ?? (process.env.CI ? undefined : "msedge"),
+    // E2E_BASE_URL=http://127.0.0.1:58080 prueba la build de producción tras el proxy (CSP real).
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:5173",
     locale: "es-CO",
   },
-  webServer: {
-    command: "npm run dev -- --host 127.0.0.1",
-    url: "http://127.0.0.1:5173",
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: process.env.E2E_BASE_URL
+    ? undefined
+    : {
+        command: "npm run dev -- --host 127.0.0.1",
+        url: "http://127.0.0.1:5173",
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
 });

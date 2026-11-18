@@ -4,6 +4,7 @@ from typing import Protocol
 from uuid import UUID
 
 from ecovision.modules.geospatial.domain.model import (
+    CoverageArea,
     DataSource,
     GeoPoint,
     TerritoryFeature,
@@ -30,6 +31,8 @@ class TerritoryRepository(Protocol):
         ...
 
     def set_reporting_enabled(self, level: TerritoryLevel, code: str, enabled: bool) -> int: ...
+
+    def coverage(self) -> list[CoverageArea]: ...
 
 
 class TerritoryFeed(Protocol):

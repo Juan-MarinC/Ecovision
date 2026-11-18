@@ -5,9 +5,10 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
-from ecovision.modules.geospatial.domain.model import TerritoryPath, TerritoryRef
+from ecovision.modules.geospatial.domain.model import CoverageArea, TerritoryPath, TerritoryRef
 
 LocateFn = Callable[[float, float, str | None], TerritoryPath]  # lat, lon, IP del cliente
+CoverageFn = Callable[[], list[CoverageArea]]
 
 
 class TerritoryOut(BaseModel):
@@ -27,10 +28,17 @@ class LocateOut(BaseModel):
     reporting_enabled: bool
 
 
-def build_router(locate: LocateFn) -> APIRouter:
-    router = APIRouter(prefix="/api/v1/territories", tags=["territories"])
+class CoverageOut(BaseModel):
+    id: UUID
+    level: str
+    name: str
+    bbox: tuple[float, float, float, float]
 
-    @router.get("/locate", response_model=LocateOut)
+
+def build_router(locate: LocateFn, coverage: CoverageFn) -> APIRouter:
+    router = APIRouter(prefix="/api/v1", tags=["territories"])
+
+    @router.get("/territories/locate", response_model=LocateOut)
     def locate_point(
         request: Request,
         lat: Annotated[float, Query(ge=-90, le=90)],
@@ -44,5 +52,12 @@ def build_router(locate: LocateFn) -> APIRouter:
             municipality=TerritoryOut.of(path.municipality),
             reporting_enabled=path.reporting_enabled,
         )
+
+    @router.get("/coverage", response_model=list[CoverageOut])
+    def list_coverage() -> list[CoverageOut]:
+        """Dónde se reciben reportes ahora (cobertura del piloto, Q-4)."""
+        return [
+            CoverageOut(id=a.id, level=a.level.value, name=a.name, bbox=a.bbox) for a in coverage()
+        ]
 
     return router

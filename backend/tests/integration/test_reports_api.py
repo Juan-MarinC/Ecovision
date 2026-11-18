@@ -201,3 +201,12 @@ def test_coverage_enable_is_per_territory(app_engine: Engine, territory: str) ->
             )
             == 0
         )
+
+
+def test_coverage_lists_only_territories_that_accept_reports(
+    client: TestClient, territory: str
+) -> None:
+    names = {a["name"]: a for a in client.get("/api/v1/coverage").json()}
+    assert "Sintético A" in names and "Sintético B" not in names
+    min_lon, min_lat, max_lon, max_lat = names["Sintético A"]["bbox"]
+    assert (min_lon, min_lat, max_lon, max_lat) == (-30.0, -60.0, -29.95, -59.9)

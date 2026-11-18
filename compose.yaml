@@ -61,6 +61,10 @@ services:
     image: ecovision-backend:local
     restart: unless-stopped
     environment: *backend-env
+    # Solo se confía en X-Forwarded-For si viene del proxy (IP fija); nunca de cualquiera (*),
+    # porque un cliente podría falsificar su IP y saltarse los límites por IP.
+    command: ["uvicorn", "ecovision.bootstrap.api:create_app", "--factory", "--host", "0.0.0.0",
+              "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "172.30.57.10"]
     ports:
       - "127.0.0.1:${API_HOST_PORT:-58000}:8000"
     depends_on:
@@ -73,6 +77,30 @@ services:
     command: ["python", "-m", "ecovision.bootstrap.worker"]
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Proxy: PWA ciudadana + /api + /tiles en un solo origen (http://127.0.0.1:58080 en local).
+  proxy:
+    build:
+      context: .
+      dockerfile: infra/proxy/Dockerfile
+    image: ecovision-proxy:local
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "127.0.0.1:${PROXY_HOST_PORT:-58080}:80"
+    networks:
+      default:
+        ipv4_address: 172.30.57.10
+    depends_on:
+      api: { condition: service_started }
+      storage: { condition: service_healthy }
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.57.0/24
 
 volumes:
   db-data:

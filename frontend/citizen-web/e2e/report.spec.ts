@@ -98,6 +98,8 @@ test("residuos peligrosos muestran la advertencia antes de la foto", async ({ pa
 });
 
 test("el mapa del paso 3 carga sin errores y pide teselas del mapa base propio", async ({ page }) => {
+  const head = await page.request.head("/tiles/basemap/basemap.pmtiles");
+  test.skip(!head.ok(), "Mapa base no subido (upload-basemap); p. ej., en CI");
   const errors: string[] = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(e.message));

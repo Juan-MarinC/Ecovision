@@ -66,6 +66,16 @@ class TerritoryPath:
 
 
 @dataclass(frozen=True, slots=True)
+class CoverageArea:
+    """Territorio que recibe reportes, con su rectángulo envolvente (lon/lat mín. y máx.)."""
+
+    id: UUID
+    level: TerritoryLevel
+    name: str
+    bbox: tuple[float, float, float, float]
+
+
+@dataclass(frozen=True, slots=True)
 class TerritoryFeature:
     """Polígono oficial tal como llega de una fuente, en EPSG:4326 (GeoJSON)."""
 

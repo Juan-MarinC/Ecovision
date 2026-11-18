@@ -11,8 +11,9 @@ Requisitos: Docker y Python 3.14.
 
 ```bash
 cp .env.example .env        # cambia todas las contraseñas
-docker compose up -d --build   # BD (55432), S3 (8333), migraciones + buckets, API (58000) y worker
-curl http://127.0.0.1:58000/ready
+docker compose up -d --build   # BD, S3, migraciones + buckets, API, worker y proxy
+# Portal ciudadano (build de producción tras el proxy): http://127.0.0.1:58080
+curl http://127.0.0.1:58080/api/v1/categories
 cd backend
 python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # en Linux/macOS: .venv/bin/
 .venv/Scripts/alembic upgrade head
@@ -45,7 +46,7 @@ Buckets (fotos privadas y teselas públicas), mapa base y worker del outbox:
 
 El mapa base usa datos © OpenStreetMap contributors (ODbL): la atribución debe verse en el mapa.
 
-Puertos locales, elegidos para no chocar con otros servicios y configurables: base de datos 55432 (`DB_HOST_PORT`), S3 8333 (`S3_HOST_PORT`) y API 58000 (`API_HOST_PORT`). Para desarrollar con recarga en caliente, ejecuta uvicorn desde el venv en lugar del contenedor `api`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
+Puertos locales, elegidos para no chocar con otros servicios y configurables: base de datos 55432 (`DB_HOST_PORT`), S3 8333 (`S3_HOST_PORT`) API 58000 (`API_HOST_PORT`) y proxy 58080 (`PROXY_HOST_PORT`). Para desarrollar con recarga en caliente, ejecuta uvicorn desde el venv en lugar del contenedor `api`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
 
 Portal ciudadano (PWA), con la API y el almacenamiento levantados:
 

@@ -33,3 +33,35 @@ jobs:
         run: npm audit --omit=dev
       # Los E2E (Playwright + axe) necesitan el backend y el mapa base levantados: se ejecutan en
       # local con `npm run e2e`. En CI llegarán junto con el entorno compose completo.
+
+  e2e:
+    # Recorrido prioritario con Playwright + axe contra el stack completo tras el proxy.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: .env efímero con contraseñas aleatorias (solo para este job)
+        run: |
+          cp .env.example .env
+          for k in admin migrator app s3-key s3-secret sal; do
+            sed -i "s/cambia-esto-$k/$(openssl rand -hex 16)/" .env
+          done
+      - name: Stack completo (BD, S3, migraciones, API, worker y proxy)
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/citizen-web/package-lock.json
+      - name: Playwright con Chromium
+        working-directory: frontend/citizen-web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: E2E (sin mapa base en CI, ese test se omite)
+        working-directory: frontend/citizen-web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:58080
+        run: npx playwright test --reporter=line
+      - name: Registros si algo falla
+        if: failure()
+        run: docker compose logs --tail=100

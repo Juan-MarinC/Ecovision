@@ -1,0 +1,53 @@
+# Proxy de EcoVision (ARCHITECTURE §1): PWA ciudadana, API y teselas del mapa base en un solo
+# origen (sin CORS). En local escucha en HTTP. Con un dominio real, SITE_ADDRESS=ecovision.ejemplo.org
+# activa HTTPS automático (Let's Encrypt).
+{
+	admin off
+}
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	# Fotos de hasta 10 MB más el formulario. Cubre también cuerpos sin Content-Length.
+	request_body {
+		max_size 12MB
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		# Cámara y ubicación solo para esta app, y solo cuando el ciudadano las pide (UX §9).
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=(), payment=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		-Server
+	}
+
+	handle /api/* {
+		# Caddy no confía en ningún X-Forwarded-For entrante: lo fija con la IP real del cliente.
+		reverse_proxy api:8000
+	}
+
+	# Teselas públicas: solo lectura y solo el bucket "tiles" (las fotos nunca pasan por aquí).
+	@tiles_read {
+		path /tiles/*
+		method GET HEAD
+	}
+	handle @tiles_read {
+		reverse_proxy storage:8333
+	}
+	handle /tiles/* {
+		respond "Método no permitido" 405
+	}
+
+	handle {
+		root * /srv
+		# El service worker y su HTML no se cachean, para que las actualizaciones lleguen.
+		@nocache path /sw.js /index.html /registerSW.js /manifest.webmanifest
+		header @nocache Cache-Control "no-cache"
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

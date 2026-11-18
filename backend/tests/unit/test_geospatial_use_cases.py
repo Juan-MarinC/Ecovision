@@ -11,6 +11,7 @@ from ecovision.modules.geospatial.application.use_cases import (
     UnknownParentTerritory,
 )
 from ecovision.modules.geospatial.domain.model import (
+    CoverageArea,
     DataSource,
     GeoPoint,
     PointOutsideTerritories,
@@ -64,6 +65,9 @@ class FakeRepository:
 
     def set_reporting_enabled(self, level: TerritoryLevel, code: str, enabled: bool) -> int:
         return self.enabled_rows
+
+    def coverage(self) -> list[CoverageArea]:
+        return []
 
 
 def test_import_links_each_level_to_its_parent_in_order() -> None:
