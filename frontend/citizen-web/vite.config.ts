@@ -30,7 +30,8 @@ export default defineConfig({
       },
       workbox: {
         // Solo la "cáscara" de la app; la API y las teselas nunca se cachean aquí.
-        navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//, /^\/media-public\//],
+        // /admin es otra aplicación (el panel): el service worker ciudadano no debe servirla.
+        navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//, /^\/media-public\//, /^\/admin/],
         globPatterns: ["**/*.{js,css,html,svg}"],
         // El mapa (~1 MB) no se precachea: gastaría datos móviles de quien quizá nunca lo abra.
         globIgnores: ["**/LocationPicker-*", "**/PublicMap-*", "**/map-*"],

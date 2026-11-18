@@ -34,6 +34,28 @@ jobs:
       # Los E2E (Playwright + axe) necesitan el backend y el mapa base levantados: se ejecutan en
       # local con `npm run e2e`. En CI llegarán junto con el entorno compose completo.
 
+  admin-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/admin-web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/admin-web/package-lock.json
+      - run: npm ci
+      - name: Tipos
+        run: npx tsc --noEmit
+      - name: Tests unitarios y de componentes
+        run: npx vitest run
+      - name: Build de producción
+        run: npx vite build
+      - name: Auditoría de dependencias de producción
+        run: npm audit --omit=dev
+
   e2e:
     # Recorrido prioritario con Playwright + axe contra el stack completo tras el proxy.
     runs-on: ubuntu-latest
@@ -62,6 +84,13 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:58080
         run: npx playwright test --reporter=line
+      - name: E2E del panel tras el proxy (CSP real)
+        working-directory: frontend/admin-web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:58080
+        run: |
+          npm ci
+          npx playwright test --reporter=line
       - name: Registros si algo falla
         if: failure()
         run: docker compose logs --tail=100
