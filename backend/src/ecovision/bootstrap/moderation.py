@@ -72,7 +72,7 @@ class SqlModerationGateway:
         self,
         session: AuthenticatedSession,
         statuses: list[ReportStatus],
-        before: tuple[datetime, UUID] | None,
+        before: tuple[bool, datetime, UUID] | None,
         limit: int,
     ) -> list[AdminReportSummary]:
         with self.engine.connect() as conn:

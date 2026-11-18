@@ -124,7 +124,7 @@ type = "independence"
 modules = [
   "ecovision.modules.geospatial", "ecovision.modules.identity", "ecovision.modules.reports",
   "ecovision.modules.monitoring", "ecovision.modules.interventions",
-  "ecovision.modules.validation",
+  "ecovision.modules.validation", "ecovision.modules.analytics",
 ]
 
 [[tool.importlinter.contracts]]
@@ -185,3 +185,11 @@ source_modules = [
   "ecovision.modules.validation.domain", "ecovision.modules.validation.application",
 ]
 forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg", "PIL", "boto3"]
+
+[[tool.importlinter.contracts]]
+name = "analytics: capas api|infrastructure -> domain, sin frameworks en el dominio"
+type = "layers"
+layers = [
+  "ecovision.modules.analytics.api | ecovision.modules.analytics.infrastructure",
+  "ecovision.modules.analytics.domain",
+]

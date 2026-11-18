@@ -40,7 +40,8 @@ def upgrade() -> None:
         " (report_id, created_at DESC) WHERE report_id IS NOT NULL",
         "CREATE INDEX ix_validations_point ON validation.validations"
         " (critical_point_id, created_at DESC) WHERE critical_point_id IS NOT NULL",
-        "CREATE INDEX ix_validations_device ON validation.validations (device_hash, created_at DESC)",
+        "CREATE INDEX ix_validations_device ON validation.validations"
+        " (device_hash, created_at DESC)",
     ):
         op.execute(ddl)
     op.execute("GRANT USAGE ON SCHEMA validation TO ecovision_app")

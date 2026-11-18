@@ -18,7 +18,12 @@ from ecovision.modules.reports.domain.model import (
     RejectReason,
     ReportStatus,
 )
-from ecovision.shared.kernel.params import expected_version, make_cursor, parse_cursor
+from ecovision.shared.kernel.params import (
+    InvalidCursor,
+    expected_version,
+    make_cursor,
+    parse_cursor,
+)
 
 OPEN_STATUSES = [ReportStatus.RECEIVED, ReportStatus.UNDER_REVIEW, ReportStatus.NEEDS_INFO]
 
@@ -28,7 +33,7 @@ class ModerationGateway(Protocol):
         self,
         session: Any,
         statuses: list[ReportStatus],
-        before: tuple[datetime, UUID] | None,
+        before: tuple[bool, datetime, UUID] | None,
         limit: int,
     ) -> list[AdminReportSummary]: ...
 
@@ -49,6 +54,7 @@ class SummaryOut(BaseModel):
     submitted_at: datetime
     neighborhood: str
     photo_count: int
+    special: bool  # RN-29: residuos peligrosos o especiales, primero
 
 
 class ListOut(BaseModel):
@@ -124,6 +130,17 @@ class DecisionOut(BaseModel):
     version: int
 
 
+def _queue_cursor(raw: str | None) -> tuple[bool, datetime, UUID] | None:
+    """Cursor de la cola: "<0|1>.<fecha>_<id>" (el primer dígito sigue el orden de RN-29)."""
+    if raw is None:
+        return None
+    flag, dot, rest = raw.partition(".")
+    parsed = parse_cursor(rest) if dot and flag in ("0", "1") else None
+    if parsed is None:
+        raise InvalidCursor("El cursor de paginación no es válido")
+    return flag == "1", parsed[0], parsed[1]
+
+
 def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> APIRouter:
     router = APIRouter(prefix="/api/v1/admin/reports", tags=["admin-reports"])
     Session = Annotated[Any, Depends(auth)]
@@ -135,7 +152,7 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
         cursor: Annotated[str | None, Query(max_length=100)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> ListOut:
-        items = gateway.list_reports(session, status or OPEN_STATUSES, parse_cursor(cursor), limit)
+        items = gateway.list_reports(session, status or OPEN_STATUSES, _queue_cursor(cursor), limit)
         last = items[-1] if len(items) == limit else None
         return ListOut(
             items=[
@@ -147,10 +164,13 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
                     submitted_at=i.submitted_at,
                     neighborhood=i.neighborhood,
                     photo_count=i.photo_count,
+                    special=i.special,
                 )
                 for i in items
             ],
-            next_cursor=make_cursor(last.submitted_at, last.id) if last else None,
+            next_cursor=f"{int(last.special)}.{make_cursor(last.submitted_at, last.id)}"
+            if last
+            else None,
         )
 
     @router.get("/{report_id}", response_model=DetailOut)

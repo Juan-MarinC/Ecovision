@@ -59,6 +59,7 @@ class SummaryOut(BaseModel):
     neighborhood: str
     opened_at: datetime
     last_status_change_at: datetime
+    cleanup_signals: int
 
 
 class ListOut(BaseModel):
@@ -171,6 +172,7 @@ def build_admin_router(gateway: CriticalPointsGateway, auth: Callable[..., Any])
                     neighborhood=i.neighborhood,
                     opened_at=i.opened_at,
                     last_status_change_at=i.last_status_change_at,
+                    cleanup_signals=i.cleanup_signals,
                 )
                 for i in items
             ],

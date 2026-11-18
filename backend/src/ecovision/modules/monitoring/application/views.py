@@ -17,6 +17,7 @@ class PointSummary:
     neighborhood: str
     opened_at: datetime
     last_status_change_at: datetime
+    cleanup_signals: int  # RN-13: "parece limpio" desde el último cambio de estado
 
 
 @dataclass(frozen=True, slots=True)

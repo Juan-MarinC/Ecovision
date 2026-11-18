@@ -19,7 +19,12 @@ from ecovision.modules.reports.application.ports import (
     PublicReportRecord,
     ReporterView,
 )
-from ecovision.modules.reports.domain.model import PUBLIC_PENDING, TERMINAL, ReportStatus
+from ecovision.modules.reports.domain.model import (
+    PUBLIC_PENDING,
+    SPECIAL_CATEGORY,
+    TERMINAL,
+    ReportStatus,
+)
 from ecovision.shared.kernel import VersionConflict
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # [H] RN-05
@@ -311,14 +316,15 @@ class PostgresReportRepository:
         self,
         statuses: list[ReportStatus],
         territory_ids: list[UUID] | None,
-        before: tuple[datetime, UUID] | None,
+        before: tuple[bool, datetime, UUID] | None,
         limit: int,
     ) -> list[AdminReportSummary]:
-        """Cola de moderación, recientes primero, paginada por keyset (submitted_at, id).
-        `territory_ids=None` = sin filtro territorial (administrador global)."""
+        """Cola de moderación: residuos especiales primero (RN-29) y luego los recientes,
+        paginada por keyset (especial, submitted_at, id). `territory_ids=None` = sin filtro
+        territorial (administrador global)."""
         rows = self._conn.execute(
             text("""SELECT r.id, r.public_code, c.name_es, r.status, r.submitted_at,
-                           n.name AS neighborhood,
+                           n.name AS neighborhood, r.category_code = :special AS special,
                            (SELECT count(*) FROM reports.report_media m
                              WHERE m.report_id = r.id) AS photos
                     FROM reports.reports r
@@ -328,15 +334,18 @@ class PostgresReportRepository:
                       AND (CAST(:territories AS uuid[]) IS NULL
                            OR r.territory_id = ANY(CAST(:territories AS uuid[])))
                       AND (CAST(:before_at AS timestamptz) IS NULL
-                           OR (r.submitted_at, r.id) < (CAST(:before_at AS timestamptz),
-                                                         CAST(:before_id AS uuid)))
-                    ORDER BY r.submitted_at DESC, r.id DESC
+                           OR (r.category_code = :special, r.submitted_at, r.id)
+                              < (CAST(:before_special AS boolean),
+                                 CAST(:before_at AS timestamptz), CAST(:before_id AS uuid)))
+                    ORDER BY r.category_code = :special DESC, r.submitted_at DESC, r.id DESC
                     LIMIT :limit"""),
             {
                 "statuses": [s.value for s in statuses],
                 "territories": territory_ids,
-                "before_at": before[0] if before else None,
-                "before_id": before[1] if before else None,
+                "special": SPECIAL_CATEGORY,
+                "before_special": before[0] if before else None,
+                "before_at": before[1] if before else None,
+                "before_id": before[2] if before else None,
                 "limit": limit,
             },
         ).all()
@@ -349,6 +358,7 @@ class PostgresReportRepository:
                 r.submitted_at,
                 r.neighborhood,
                 r.photos,
+                r.special,
             )
             for r in rows
         ]

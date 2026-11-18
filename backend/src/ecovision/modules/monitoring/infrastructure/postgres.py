@@ -200,7 +200,11 @@ class PostgresCriticalPointRepository:
         """Recientes primero, keyset por (opened_at, id). `territory_ids=None` = sin filtro."""
         rows = self._conn.execute(
             text("""SELECT p.id, p.public_code, p.status, p.recurrence_count, n.name,
-                           p.opened_at, p.last_status_change_at
+                           p.opened_at, p.last_status_change_at,
+                           (SELECT count(*) FROM validation.validations v
+                             WHERE v.critical_point_id = p.id AND v.kind = 'APPEARS_CLEAN'
+                               AND NOT v.flagged
+                               AND v.created_at >= p.last_status_change_at) AS signals
                     FROM monitoring.critical_points p
                     JOIN geo.territories n ON n.id = p.territory_id
                     WHERE p.status = ANY(:statuses)
@@ -228,6 +232,7 @@ class PostgresCriticalPointRepository:
                 r.name,
                 r.opened_at,
                 r.last_status_change_at,
+                r.signals,
             )
             for r in rows
         ]

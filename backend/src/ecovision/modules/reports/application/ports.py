@@ -204,6 +204,7 @@ class AdminReportSummary:
     submitted_at: datetime
     neighborhood: str
     photo_count: int
+    special: bool  # RN-29: va primero en la cola
 
 
 @dataclass(frozen=True, slots=True)

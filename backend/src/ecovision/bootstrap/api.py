@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
+from ecovision.bootstrap.analytics import SqlAnalyticsGateway
 from ecovision.bootstrap.community import SqlValidationGateway
 from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.field_work import SqlFieldWorkGateway
@@ -18,6 +19,7 @@ from ecovision.bootstrap.moderation import SqlModerationGateway
 from ecovision.bootstrap.public_map import PublicMap
 from ecovision.bootstrap.public_map import build_router as public_map_router
 from ecovision.bootstrap.reports import SqlReportsGateway
+from ecovision.modules.analytics.api.router import build_router as analytics_router
 from ecovision.modules.geospatial.api.router import build_router as geospatial_router
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
 from ecovision.modules.geospatial.domain.model import CoverageArea, TerritoryPath
@@ -157,4 +159,5 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
     app.include_router(interventions_admin_router(field_work, staff))
     media = SqlMediaModerationGateway(db, storage, settings.media_public_bucket)
     app.include_router(media_router(media, staff))
+    app.include_router(analytics_router(SqlAnalyticsGateway(db), staff))
     return app

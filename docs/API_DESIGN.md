@@ -130,7 +130,7 @@ Respuestas: **201** `{ "id": "…", "message": "Gracias. Tu confirmación ayuda 
 
 ### 2.5 Resumen para la página de inicio
 
-**`GET /api/v1/summary?territory_id=`**: `{ active_critical_points, resolved_last_30_days, reports_last_7_days }`. Son cifras sencillas, sin gráficos (UX §4 Pantalla 1), y cada una lleva su `definition`.
+**`GET /api/v1/summary?territory_id=`**: `{ indicators: [{code, label, value, definition}], as_of }` con `ACTIVE_CRITICAL_POINTS`, `RECOVERED_PLACES` (limpieza verificada en 30 días) y `REPORTS_LAST_7_DAYS`. Son cifras sencillas, sin gráficos (UX §4 Pantalla 1), y cada una lleva su `definition`. Mismo formato que el dashboard del panel.
 
 ## 3. API administrativa (`/api/v1/admin`)
 
