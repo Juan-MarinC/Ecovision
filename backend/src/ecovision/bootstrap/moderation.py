@@ -7,11 +7,9 @@ from uuid import UUID
 
 from sqlalchemy import Connection, Engine
 
-from ecovision.modules.geospatial.infrastructure.postgis_repository import (
-    PostgisTerritoryRepository,
-)
+from ecovision.bootstrap.rbac import require_in_territory, territory_scope
 from ecovision.modules.identity.application.use_cases import AuthenticatedSession
-from ecovision.modules.identity.domain.model import ROLE_PERMISSIONS, Forbidden, Permission
+from ecovision.modules.identity.domain.model import Permission
 from ecovision.modules.monitoring.application.use_cases import (
     ApplyPointEvent,
     EnsureLinkable,
@@ -64,29 +62,6 @@ class MonitoringPoints:
         )
 
 
-def _scope(
-    conn: Connection, session: AuthenticatedSession, permission: Permission
-) -> list[UUID] | None:
-    """Territorios que el usuario puede ver con ese permiso; None = todos (alcance global)."""
-    roots: list[UUID] = []
-    for a in session.principal.assignments:
-        if permission not in ROLE_PERMISSIONS[a.role] or a.organization_id is not None:
-            continue
-        if a.territory_id is None:
-            return None
-        roots.append(a.territory_id)
-    if not roots:
-        raise Forbidden("No tienes permiso para ver reportes")
-    return PostgisTerritoryRepository(conn).descendant_ids(roots)
-
-
-def _require(
-    conn: Connection, session: AuthenticatedSession, permission: Permission, territory_id: UUID
-) -> None:
-    path = PostgisTerritoryRepository(conn).ancestor_ids(territory_id)
-    session.principal.require(permission, path)
-
-
 @dataclass
 class SqlModerationGateway:
     engine: Engine
@@ -101,7 +76,7 @@ class SqlModerationGateway:
         limit: int,
     ) -> list[AdminReportSummary]:
         with self.engine.connect() as conn:
-            territories = _scope(conn, session, Permission.REPORT_READ)
+            territories = territory_scope(conn, session, Permission.REPORT_READ)
             return PostgresReportRepository(conn).admin_list(statuses, territories, before, limit)
 
     def report_detail(self, session: AuthenticatedSession, report_id: UUID) -> ModerationDetail:
@@ -110,7 +85,7 @@ class SqlModerationGateway:
             report = reports.admin_detail(report_id)
             if report is None:
                 raise ReportNotFound("No existe ese reporte")
-            _require(conn, session, Permission.REPORT_READ, report.territory_id)
+            require_in_territory(conn, session, Permission.REPORT_READ, report.territory_id)
             since = self.clock.now() - timedelta(days=DUPLICATE_WINDOW_DAYS)
             nearby = reports.nearby_open(
                 report.lat, report.lon, DUPLICATE_RADIUS_M, since, report.id
@@ -135,7 +110,7 @@ class SqlModerationGateway:
             report = PostgresReportRepository(conn).admin_detail(report_id)
             if report is None:
                 raise ReportNotFound("No existe ese reporte")
-            _require(conn, session, Permission.REPORT_READ, report.territory_id)
+            require_in_territory(conn, session, Permission.REPORT_READ, report.territory_id)
         photo = next((p for p in report.photos if p.media_id == media_id), None)
         if photo is None:
             raise ReportNotFound("No existe esa foto en este reporte")
@@ -152,7 +127,7 @@ class SqlModerationGateway:
             view = reports.moderation_view(cmd.report_id)
             if view is None:
                 raise ReportNotFound("No existe ese reporte")
-            _require(conn, session, Permission.REPORT_MODERATE, view.territory_id)
+            require_in_territory(conn, session, Permission.REPORT_MODERATE, view.territory_id)
             # Las entidades referenciadas en el cuerpo también deben estar en el alcance (IDOR).
             # Si no existen, el caso de uso responde "no existe".
             referenced = (
@@ -162,7 +137,7 @@ class SqlModerationGateway:
                 reports.territory_of(cmd.duplicate_of) if cmd.duplicate_of else None,
             )
             for territory in filter(None, referenced):
-                _require(conn, session, Permission.REPORT_MODERATE, territory)
+                require_in_territory(conn, session, Permission.REPORT_MODERATE, territory)
             return DecideReport(
                 reports, MonitoringPoints(conn, self.clock), SqlAuditLog(conn), self.clock
             ).execute(cmd)

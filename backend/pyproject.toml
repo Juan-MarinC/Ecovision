@@ -123,14 +123,14 @@ name = "Los módulos no se importan entre sí (solo vía bootstrap/facades)"
 type = "independence"
 modules = [
   "ecovision.modules.geospatial", "ecovision.modules.identity", "ecovision.modules.reports",
-  "ecovision.modules.monitoring",
+  "ecovision.modules.monitoring", "ecovision.modules.interventions",
 ]
 
 [[tool.importlinter.contracts]]
-name = "monitoring: capas infrastructure -> application -> domain"
+name = "monitoring: capas api|infrastructure -> application -> domain"
 type = "layers"
 layers = [
-  "ecovision.modules.monitoring.infrastructure",
+  "ecovision.modules.monitoring.api | ecovision.modules.monitoring.infrastructure",
   "ecovision.modules.monitoring.application",
   "ecovision.modules.monitoring.domain",
 ]
@@ -142,6 +142,23 @@ source_modules = [
   "ecovision.modules.monitoring.domain", "ecovision.modules.monitoring.application",
 ]
 forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg"]
+
+[[tool.importlinter.contracts]]
+name = "interventions: capas api|infrastructure -> application -> domain"
+type = "layers"
+layers = [
+  "ecovision.modules.interventions.api | ecovision.modules.interventions.infrastructure",
+  "ecovision.modules.interventions.application",
+  "ecovision.modules.interventions.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "interventions: dominio y aplicación sin frameworks"
+type = "forbidden"
+source_modules = [
+  "ecovision.modules.interventions.domain", "ecovision.modules.interventions.application",
+]
+forbidden_modules = ["fastapi", "sqlalchemy", "pydantic", "psycopg", "PIL", "boto3"]
 
 [[tool.importlinter.contracts]]
 name = "geospatial: dominio y aplicación sin frameworks"

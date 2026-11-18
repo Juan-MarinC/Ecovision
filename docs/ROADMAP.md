@@ -66,7 +66,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - **Prueba con al menos 5 personas** de distinta experiencia digital, incluidos adultos mayores. Se mide el tiempo del recorrido (meta < 1 minuto, UX §11) y se documentan los hallazgos.
 
 ## F4 — Mapa, participación y moderación (cierre del MVP)
-**Depende de:** F3. **Prioridad:** crítica. **Estado:** en curso (backend de moderación y puntos críticos; ver T-4.1 y T-4.6).
+**Depende de:** F3. **Prioridad:** crítica. **Estado:** en curso. Backend hecho: moderación, puntos críticos, intervenciones mínimas y verificación de limpieza, con el ciclo de vida completo probado de punta a punta por HTTP. Falta: mapa público, validaciones, moderación de fotos, `admin-web`, analítica y staging (ver T-4.1 a T-4.10).
 **Alcance:** mapa público (bbox, clustering, colores con icono y texto), vista de lista equivalente, fichas, "Ayudar a mi comunidad" y validaciones; `admin-web`: dashboard básico, tabla de reportes, verificación con candidatos a duplicado, moderación de fotos, módulo **monitoring** (puntos críticos y verificación de limpieza) e **interventions mínimo** ⚠️ (registrar, iniciar y completar con fotos antes/después); historial y auditoría visibles; TOTP para ADMIN.
 **Criterios de aceptación:**
 - Recorrido completo probado de punta a punta: reporte → aceptación → punto rojo → intervención → limpieza por verificar → verificación → verde → nuevo reporte → reapertura con reincidencia = 1.

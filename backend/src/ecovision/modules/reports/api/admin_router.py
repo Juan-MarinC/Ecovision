@@ -18,17 +18,9 @@ from ecovision.modules.reports.domain.model import (
     RejectReason,
     ReportStatus,
 )
-from ecovision.shared.kernel import DomainError
+from ecovision.shared.kernel.params import expected_version, make_cursor, parse_cursor
 
 OPEN_STATUSES = [ReportStatus.RECEIVED, ReportStatus.UNDER_REVIEW, ReportStatus.NEEDS_INFO]
-
-
-class PreconditionRequired(DomainError):
-    code = "PRECONDITION_REQUIRED"
-
-
-class InvalidCursor(DomainError):
-    code = "INVALID_CURSOR"
 
 
 class ModerationGateway(Protocol):
@@ -132,26 +124,6 @@ class DecisionOut(BaseModel):
     version: int
 
 
-def _version(if_match: str | None) -> int:
-    """If-Match obligatorio en mutaciones (concurrencia optimista); acepta "3", W/"3" o 3."""
-    if not if_match:
-        raise PreconditionRequired("Falta la cabecera If-Match con la versión del reporte")
-    raw = if_match.removeprefix("W/").strip('"')
-    if not raw.isdigit():
-        raise PreconditionRequired("If-Match no es una versión válida")
-    return int(raw)
-
-
-def _cursor(raw: str | None) -> tuple[datetime, UUID] | None:
-    if raw is None:
-        return None
-    try:
-        at, _, rid = raw.partition("_")
-        return datetime.fromisoformat(at), UUID(rid)
-    except ValueError:
-        raise InvalidCursor("El cursor de paginación no es válido") from None
-
-
 def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> APIRouter:
     router = APIRouter(prefix="/api/v1/admin/reports", tags=["admin-reports"])
     Session = Annotated[Any, Depends(auth)]
@@ -163,7 +135,7 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
         cursor: Annotated[str | None, Query(max_length=100)] = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
     ) -> ListOut:
-        items = gateway.list_reports(session, status or OPEN_STATUSES, _cursor(cursor), limit)
+        items = gateway.list_reports(session, status or OPEN_STATUSES, parse_cursor(cursor), limit)
         last = items[-1] if len(items) == limit else None
         return ListOut(
             items=[
@@ -178,7 +150,7 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
                 )
                 for i in items
             ],
-            next_cursor=f"{last.submitted_at.isoformat()}_{last.id}" if last else None,
+            next_cursor=make_cursor(last.submitted_at, last.id) if last else None,
         )
 
     @router.get("/{report_id}", response_model=DetailOut)
@@ -279,7 +251,9 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
         if_match: Annotated[str | None, Header()] = None,
     ) -> DecisionOut:
         """Toma el reporte para revisión (RECEIVED -> UNDER_REVIEW)."""
-        out = _decide(session, report_id, _version(if_match), DecisionIn(decision=Decision.REVIEW))
+        out = _decide(
+            session, report_id, expected_version(if_match), DecisionIn(decision=Decision.REVIEW)
+        )
         response.headers["ETag"] = f'"{out.version}"'
         return out
 
@@ -291,7 +265,7 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
         response: Response,
         if_match: Annotated[str | None, Header()] = None,
     ) -> DecisionOut:
-        out = _decide(session, report_id, _version(if_match), body)
+        out = _decide(session, report_id, expected_version(if_match), body)
         response.headers["ETag"] = f'"{out.version}"'
         return out
 

@@ -23,6 +23,7 @@ from tests.integration.test_reports_api import (  # noqa: F401
     INSIDE_A,
     INSIDE_B,
     post_report,
+    purge_territory_data,
     territory,
 )
 
@@ -53,6 +54,7 @@ def moderators(app_engine: Engine, territory: str) -> Iterator[dict[str, str]]: 
                 PostgresStaffUserRepository(conn), Argon2Hasher(), SqlAuditLog(conn), SystemClock()
             ).execute(email, PASSWORD, "Test", RoleAssignment(Role.MODERATOR, territory_id=scope))
     yield {k: v[0] for k, v in emails.items()}
+    purge_territory_data(territory)  # lo creado por ellos referencia a sus usuarios
     with app_engine.begin() as conn:
         for email, _ in emails.values():
             uid = conn.execute(

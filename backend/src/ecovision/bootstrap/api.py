@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
 from ecovision.bootstrap.errors import install_error_handlers
+from ecovision.bootstrap.field_work import SqlFieldWorkGateway
 from ecovision.bootstrap.identity import SqlIdentityGateway
 from ecovision.bootstrap.moderation import SqlModerationGateway
 from ecovision.bootstrap.reports import SqlReportsGateway
@@ -21,6 +22,12 @@ from ecovision.modules.geospatial.infrastructure.postgis_repository import (
 from ecovision.modules.identity.api.router import build_router as identity_router
 from ecovision.modules.identity.api.router import session_dependency
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
+from ecovision.modules.interventions.api.admin_router import (
+    build_admin_router as interventions_admin_router,
+)
+from ecovision.modules.monitoring.api.admin_router import (
+    build_admin_router as critical_points_admin_router,
+)
 from ecovision.modules.reports.api.admin_router import build_admin_router
 from ecovision.modules.reports.api.router import build_router as reports_router
 from ecovision.shared.anti_abuse import LOCATE_PER_IP, enforce
@@ -133,7 +140,9 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
         settings.public_location_cell_m,
     )
     app.include_router(reports_router(reports))
-    app.include_router(
-        build_admin_router(SqlModerationGateway(db, storage), session_dependency(identity))
-    )
+    staff = session_dependency(identity)
+    app.include_router(build_admin_router(SqlModerationGateway(db, storage), staff))
+    field_work = SqlFieldWorkGateway(db, storage, settings.media_private_bucket)
+    app.include_router(critical_points_admin_router(field_work, staff))
+    app.include_router(interventions_admin_router(field_work, staff))
     return app

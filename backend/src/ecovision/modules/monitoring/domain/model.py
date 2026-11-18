@@ -3,7 +3,18 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ecovision.shared.kernel import InvalidStatusTransition
+from ecovision.shared.kernel import DomainError, InvalidStatusTransition
+
+MAX_NOTES = 2000
+
+
+class InvalidVerification(DomainError):
+    code = "INVALID_VERIFICATION"
+
+
+class CleanupDecision(StrEnum):
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 
 class CriticalPointStatus(StrEnum):

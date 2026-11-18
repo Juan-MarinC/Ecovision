@@ -40,6 +40,9 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "VERSION_CONFLICT": (412, "Alguien más cambió este elemento. Recarga y vuelve a intentar"),
     "PRECONDITION_REQUIRED": (428, "Falta la versión del elemento (If-Match)"),
     "INVALID_CURSOR": (422, "La paginación no es válida"),
+    "INVALID_INTERVENTION": (422, "Revisa los datos de la intervención"),
+    "MISSING_AFTER_PHOTO": (422, "Falta la foto de después"),
+    "INVALID_VERIFICATION": (422, "La verificación no cumple los requisitos"),
 }
 
 

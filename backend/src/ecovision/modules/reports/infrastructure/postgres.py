@@ -441,3 +441,12 @@ class PostgresReportRepository:
         return self._conn.execute(
             text("SELECT territory_id FROM reports.reports WHERE id = :id"), {"id": report_id}
         ).scalar_one_or_none()
+
+    def linked_to_point(self, point_id: UUID) -> list[tuple[UUID, str, datetime]]:
+        """Reportes aceptados que alimentan un punto crítico: (id, código, enviado)."""
+        rows = self._conn.execute(
+            text("""SELECT id, public_code, submitted_at FROM reports.reports
+                    WHERE critical_point_id = :cp ORDER BY submitted_at, id"""),
+            {"cp": point_id},
+        ).all()
+        return [(r.id, r.public_code, r.submitted_at) for r in rows]

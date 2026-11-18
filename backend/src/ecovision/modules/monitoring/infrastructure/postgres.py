@@ -4,7 +4,13 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from ecovision.modules.monitoring.application.use_cases import NearbyPoint, PointState
-from ecovision.modules.monitoring.domain.model import CriticalPointStatus
+from ecovision.modules.monitoring.application.views import (
+    PointDetail,
+    PointHistoryEntry,
+    PointSummary,
+    Verification,
+)
+from ecovision.modules.monitoring.domain.model import CleanupDecision, CriticalPointStatus
 from ecovision.shared.kernel import VersionConflict
 
 
@@ -150,3 +156,135 @@ class PostgresCriticalPointRepository:
             text("SELECT territory_id FROM monitoring.critical_points WHERE id = :id"),
             {"id": point_id},
         ).scalar_one_or_none()
+
+    def add_verification(
+        self,
+        *,
+        verification_id: UUID,
+        point_id: UUID,
+        intervention_id: UUID | None,
+        decision: CleanupDecision,
+        evidence: list[UUID],
+        notes: str | None,
+        actor_id: UUID,
+        now: datetime,
+    ) -> None:
+        self._conn.execute(
+            text("""INSERT INTO monitoring.cleanup_verifications
+                      (id, critical_point_id, intervention_id, decision, evidence_media_ids,
+                       notes, verified_by, verified_at)
+                    VALUES (:id, :cp, :iv, :d, :ev, :notes, :by, :now)"""),
+            {
+                "id": verification_id,
+                "cp": point_id,
+                "iv": intervention_id,
+                "d": decision.value,
+                "ev": evidence,
+                "notes": notes,
+                "by": actor_id,
+                "now": now,
+            },
+        )
+
+    # --- Lecturas del panel -------------------------------------------------------------------
+
+    def admin_list(
+        self,
+        statuses: list[CriticalPointStatus],
+        territory_ids: list[UUID] | None,
+        before: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[PointSummary]:
+        """Recientes primero, keyset por (opened_at, id). `territory_ids=None` = sin filtro."""
+        rows = self._conn.execute(
+            text("""SELECT p.id, p.public_code, p.status, p.recurrence_count, n.name,
+                           p.opened_at, p.last_status_change_at
+                    FROM monitoring.critical_points p
+                    JOIN geo.territories n ON n.id = p.territory_id
+                    WHERE p.status = ANY(:statuses)
+                      AND (CAST(:territories AS uuid[]) IS NULL
+                           OR p.territory_id = ANY(CAST(:territories AS uuid[])))
+                      AND (CAST(:before_at AS timestamptz) IS NULL
+                           OR (p.opened_at, p.id) < (CAST(:before_at AS timestamptz),
+                                                      CAST(:before_id AS uuid)))
+                    ORDER BY p.opened_at DESC, p.id DESC
+                    LIMIT :limit"""),
+            {
+                "statuses": [s.value for s in statuses],
+                "territories": territory_ids,
+                "before_at": before[0] if before else None,
+                "before_id": before[1] if before else None,
+                "limit": limit,
+            },
+        ).all()
+        return [
+            PointSummary(
+                r.id,
+                r.public_code,
+                CriticalPointStatus(r.status),
+                r.recurrence_count,
+                r.name,
+                r.opened_at,
+                r.last_status_change_at,
+            )
+            for r in rows
+        ]
+
+    def admin_detail(self, point_id: UUID) -> PointDetail | None:
+        row = self._conn.execute(
+            text("""SELECT p.id, p.public_code, p.status, p.version, p.recurrence_count,
+                           p.territory_id, n.name, ST_Y(p.location) AS lat,
+                           ST_X(p.location) AS lon, p.opened_at, p.resolved_at
+                    FROM monitoring.critical_points p
+                    JOIN geo.territories n ON n.id = p.territory_id
+                    WHERE p.id = :id"""),
+            {"id": point_id},
+        ).one_or_none()
+        if row is None:
+            return None
+        history = self._conn.execute(
+            text("""SELECT from_status, to_status, actor_type, reason_code, occurred_at
+                    FROM monitoring.critical_point_status_history
+                    WHERE critical_point_id = :id ORDER BY occurred_at, id"""),
+            {"id": point_id},
+        ).all()
+        verifications = self._conn.execute(
+            text("""SELECT id, decision, intervention_id, evidence_media_ids, notes, verified_at
+                    FROM monitoring.cleanup_verifications
+                    WHERE critical_point_id = :id ORDER BY verified_at, id"""),
+            {"id": point_id},
+        ).all()
+        return PointDetail(
+            id=row.id,
+            public_code=row.public_code,
+            status=CriticalPointStatus(row.status),
+            version=row.version,
+            recurrence_count=row.recurrence_count,
+            territory_id=row.territory_id,
+            neighborhood=row.name,
+            lat=row.lat,
+            lon=row.lon,
+            opened_at=row.opened_at,
+            resolved_at=row.resolved_at,
+            history=tuple(
+                PointHistoryEntry(
+                    CriticalPointStatus(h.from_status) if h.from_status else None,
+                    CriticalPointStatus(h.to_status),
+                    h.actor_type,
+                    h.reason_code,
+                    h.occurred_at,
+                )
+                for h in history
+            ),
+            verifications=tuple(
+                Verification(
+                    v.id,
+                    v.decision,
+                    v.intervention_id,
+                    tuple(v.evidence_media_ids),
+                    v.notes,
+                    v.verified_at,
+                )
+                for v in verifications
+            ),
+        )

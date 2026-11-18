@@ -5,11 +5,15 @@ from typing import Protocol
 from uuid import UUID
 
 from ecovision.modules.monitoring.domain.model import (
+    MAX_NOTES,
+    CleanupDecision,
     CriticalPointEvent,
     CriticalPointStatus,
+    InvalidVerification,
     next_status,
     recurrence_after,
 )
+from ecovision.shared.audit import AuditLog
 from ecovision.shared.kernel import (
     Clock,
     InvalidStatusTransition,
@@ -75,6 +79,27 @@ class CriticalPointRepository(Protocol):
         ...
 
     def nearby(self, lat: float, lon: float, radius_m: float) -> list[NearbyPoint]: ...
+
+    def add_verification(
+        self,
+        *,
+        verification_id: UUID,
+        point_id: UUID,
+        intervention_id: UUID | None,
+        decision: CleanupDecision,
+        evidence: list[UUID],
+        notes: str | None,
+        actor_id: UUID,
+        now: datetime,
+    ) -> None: ...
+
+
+class CleanupEvidence(Protocol):
+    """Lo que la verificación necesita de interventions (lo adapta el composition root)."""
+
+    def after_photo_ids(self, point_id: UUID) -> set[UUID]: ...
+
+    def point_of(self, intervention_id: UUID) -> UUID | None: ...
 
 
 def new_point_code() -> str:
@@ -162,3 +187,81 @@ class EnsureLinkable:
             raise InvalidStatusTransition(
                 "Ese punto ya está solucionado: elige reabrirlo si el problema volvió"
             )
+
+
+@dataclass
+class VerifyCleanup:
+    """RN-12: solo un moderador o admin resuelve un punto, con fotos "después" como evidencia.
+    Rechazar la limpieza devuelve el punto a "Problema confirmado"."""
+
+    points: CriticalPointRepository
+    evidence: CleanupEvidence
+    audit: AuditLog
+    clock: Clock
+
+    def execute(
+        self,
+        point_id: UUID,
+        decision: CleanupDecision,
+        *,
+        evidence: list[UUID],
+        intervention_id: UUID | None,
+        notes: str | None,
+        actor_id: UUID,
+        expected_version: int,
+    ) -> PointState:
+        point = self.points.get_for_update(point_id)
+        if point is None:
+            raise CriticalPointNotFound("No existe ese punto crítico")
+        if expected_version != point.version:
+            raise VersionConflict(
+                "El punto cambió mientras lo revisabas. Recarga y vuelve a intentar"
+            )
+        approved = decision is CleanupDecision.APPROVED
+        event = (
+            CriticalPointEvent.CLEANUP_APPROVED if approved else CriticalPointEvent.CLEANUP_REJECTED
+        )
+        status = next_status(point.status, event)
+        text = (notes or "").strip() or None
+        if text and len(text) > MAX_NOTES:
+            raise InvalidVerification(f"Las notas admiten como máximo {MAX_NOTES} caracteres")
+        ids = list(dict.fromkeys(evidence))
+        if approved and not ids:
+            raise InvalidVerification("Para aprobar, elige al menos una foto de después")
+        if not approved and text is None:
+            raise InvalidVerification("Explica por qué la limpieza no es suficiente")
+        if not set(ids) <= self.evidence.after_photo_ids(point.id):
+            raise InvalidVerification(
+                "La evidencia deben ser fotos de después de las intervenciones de este lugar"
+            )
+        if intervention_id is not None and self.evidence.point_of(intervention_id) != point.id:
+            raise InvalidVerification("Esa intervención no pertenece a este lugar")
+        now = self.clock.now()
+        verification_id = new_id()
+        self.points.add_verification(
+            verification_id=verification_id,
+            point_id=point.id,
+            intervention_id=intervention_id,
+            decision=decision,
+            evidence=ids,
+            notes=text,
+            actor_id=actor_id,
+            now=now,
+        )
+        version = self.points.change_status(
+            point=point,
+            to_status=status,
+            recurrence=point.recurrence_count,
+            now=now,
+            actor_id=actor_id,
+            reason_code=event.value,
+        )
+        self.audit.record(
+            action=event.value,
+            actor_type="STAFF",
+            actor_id=actor_id,
+            resource_type="critical_point",
+            resource_id=point.id,
+            after={"verification_id": str(verification_id), "to": status.value},
+        )
+        return PointState(point.id, point.public_code, status, point.recurrence_count, version)

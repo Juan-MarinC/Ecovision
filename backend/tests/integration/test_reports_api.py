@@ -2,12 +2,12 @@
 foto real sintética (SeaweedFS), PostGIS y respuestas públicas sin datos privados."""
 
 from collections.abc import Iterator
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Connection, Engine, create_engine, text
 
 from ecovision.bootstrap.api import create_app
 from ecovision.modules.geospatial.domain.model import TerritoryLevel
@@ -23,6 +23,82 @@ INSIDE_A = {"lat": "-59.95", "lon": "-29.97"}  # barrio sintético "A" (cobertur
 INSIDE_B = {"lat": "-59.95", "lon": "-29.92"}  # barrio sintético "B" (sin cobertura)
 
 
+def migrator_engine() -> Engine:
+    """La limpieza usa el rol migrador: la app no puede borrar historiales (append-only, RN-14)."""
+    url = get_settings().migrator_database_url
+    assert url is not None
+    return create_engine(url.get_secret_value())
+
+
+def _ids(conn: Connection, sql: str, **params: object) -> list[UUID]:
+    return list(conn.execute(text(sql), params).scalars())
+
+
+def purge_territory_data(name: str) -> None:
+    """Borra reportes, puntos críticos, intervenciones y verificaciones del territorio sintético.
+    Idempotente: se llama antes de borrar usuarios (FK de autoría) y del territorio."""
+    admin = migrator_engine()
+    with admin.begin() as conn:
+        reports = _ids(
+            conn,
+            """SELECT r.id FROM reports.reports r
+               JOIN geo.territories t ON t.id = r.territory_id
+               JOIN geo.data_sources s ON s.id = t.source_id WHERE s.name = :n""",
+            n=name,
+        )
+        points = _ids(
+            conn,
+            """SELECT p.id FROM monitoring.critical_points p
+               JOIN geo.territories t ON t.id = p.territory_id
+               JOIN geo.data_sources s ON s.id = t.source_id WHERE s.name = :n""",
+            n=name,
+        )
+        interventions = _ids(
+            conn,
+            "SELECT id FROM interventions.interventions WHERE critical_point_id = ANY(:ids)",
+            ids=points,
+        )
+        media = _ids(
+            conn,
+            "SELECT media_id FROM reports.report_media WHERE report_id = ANY(:ids)",
+            ids=reports,
+        ) + _ids(
+            conn,
+            "SELECT media_id FROM interventions.intervention_media"
+            " WHERE intervention_id = ANY(:ids)",
+            ids=interventions,
+        )
+        for sql, ids in (
+            ("DELETE FROM reports.report_status_history WHERE report_id = ANY(:ids)", reports),
+            ("DELETE FROM reports.report_media WHERE report_id = ANY(:ids)", reports),
+            ("DELETE FROM shared.idempotency_keys WHERE resource_id = ANY(:ids)", reports),
+            ("DELETE FROM reports.reports WHERE id = ANY(:ids)", reports),
+            (
+                "DELETE FROM monitoring.cleanup_verifications WHERE critical_point_id = ANY(:ids)",
+                points,
+            ),
+            (
+                "DELETE FROM interventions.intervention_status_history"
+                " WHERE intervention_id = ANY(:ids)",
+                interventions,
+            ),
+            (
+                "DELETE FROM interventions.intervention_media WHERE intervention_id = ANY(:ids)",
+                interventions,
+            ),
+            ("DELETE FROM interventions.interventions WHERE id = ANY(:ids)", interventions),
+            ("DELETE FROM media.media_objects WHERE id = ANY(:ids)", media),
+            (
+                "DELETE FROM monitoring.critical_point_status_history"
+                " WHERE critical_point_id = ANY(:ids)",
+                points,
+            ),
+            ("DELETE FROM monitoring.critical_points WHERE id = ANY(:ids)", points),
+        ):
+            conn.execute(text(sql), {"ids": ids})
+    admin.dispose()
+
+
 @pytest.fixture
 def territory(app_engine: Engine) -> Iterator[str]:
     """Territorio sintético en el Atlántico sur; solo el barrio A recibe reportes."""
@@ -36,48 +112,8 @@ def territory(app_engine: Engine) -> Iterator[str]:
             {"n": name},
         )
     yield name
-    # Limpieza con el rol migrador: la app no puede borrar el historial (append-only, RN-14).
-    url = get_settings().migrator_database_url
-    assert url is not None
-    admin = create_engine(url.get_secret_value())
-    with admin.begin() as conn:
-        report_ids = list(
-            conn.execute(
-                text("""
-            SELECT r.id FROM reports.reports r
-            JOIN geo.territories t ON t.id = r.territory_id
-            JOIN geo.data_sources s ON s.id = t.source_id WHERE s.name = :n"""),
-                {"n": name},
-            ).scalars()
-        )
-        media = list(
-            conn.execute(
-                text("SELECT media_id FROM reports.report_media WHERE report_id = ANY(:ids)"),
-                {"ids": report_ids},
-            ).scalars()
-        )
-        for sql in (
-            "DELETE FROM reports.report_status_history WHERE report_id = ANY(:ids)",
-            "DELETE FROM reports.report_media WHERE report_id = ANY(:ids)",
-            "DELETE FROM shared.idempotency_keys WHERE resource_id = ANY(:ids)",
-            "DELETE FROM reports.reports WHERE id = ANY(:ids)",
-        ):
-            conn.execute(text(sql), {"ids": report_ids})
-        conn.execute(text("DELETE FROM media.media_objects WHERE id = ANY(:m)"), {"m": media})
-        points = list(
-            conn.execute(
-                text("""SELECT p.id FROM monitoring.critical_points p
-                        JOIN geo.territories t ON t.id = p.territory_id
-                        JOIN geo.data_sources s ON s.id = t.source_id WHERE s.name = :n"""),
-                {"n": name},
-            ).scalars()
-        )
-        for sql in (
-            "DELETE FROM monitoring.critical_point_status_history"
-            " WHERE critical_point_id = ANY(:ids)",
-            "DELETE FROM monitoring.critical_points WHERE id = ANY(:ids)",
-        ):
-            conn.execute(text(sql), {"ids": points})
+    purge_territory_data(name)
+    with migrator_engine().begin() as conn:
         conn.execute(
             text(
                 "DELETE FROM geo.territories WHERE source_id IN"
@@ -86,7 +122,6 @@ def territory(app_engine: Engine) -> Iterator[str]:
             {"n": name},
         )
         conn.execute(text("DELETE FROM geo.data_sources WHERE name = :n"), {"n": name})
-    admin.dispose()
 
 
 @pytest.fixture
