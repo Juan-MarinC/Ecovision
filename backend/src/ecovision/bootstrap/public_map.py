@@ -26,11 +26,13 @@ from ecovision.modules.monitoring.domain.model import PUBLIC_STATUS
 from ecovision.modules.monitoring.infrastructure.postgres import PostgresCriticalPointRepository
 from ecovision.modules.reports.domain.model import ReportStatus, public_status
 from ecovision.modules.reports.infrastructure.postgres import PostgresReportRepository
+from ecovision.modules.validation.infrastructure.postgres import PostgresValidationRepository
 from ecovision.shared.kernel import Clock, DomainError, SystemClock
 from ecovision.shared.kernel.params import InvalidCursor
 
 MAP_LIMIT = 2000  # [H] API_DESIGN §2.3: más allá, el cliente debe acercar el mapa
 RESOLVED_VISIBLE = timedelta(days=90)  # [H] los lugares limpios se muestran 90 días
+NEEDS_CHECK_AFTER = timedelta(hours=72)  # [H] sin aportes en 72 h, un lugar pide confirmación
 PUBLIC_CACHE = "public, max-age=30"
 PENDING = public_status(ReportStatus.RECEIVED)
 _POINT_BY_CODE = {s.code: status for status, s in PUBLIC_STATUS.items()}
@@ -216,6 +218,12 @@ class InterventionOut(BaseModel):
     photos_after: list[str]
 
 
+class CommunityOut(BaseModel):
+    still_present: int
+    appears_clean: int
+    last_at: datetime | None
+
+
 class PlaceOut(BaseModel):
     code: str
     status: StatusOut
@@ -226,6 +234,7 @@ class PlaceOut(BaseModel):
     reports_count: int
     recurrence_count: int
     photos: list[str]
+    validation_summary: CommunityOut
     interventions: list[InterventionOut]
     history: list[HistoryOut]
 
@@ -350,6 +359,36 @@ def build_router(public_map: PublicMap) -> APIRouter:
             next_cursor=f"{last.updated_at.isoformat()}_{last.code}" if last else None,
         )
 
+    @router.get("/community/needs-verification", response_model=ItemsOut)
+    def needs_verification(
+        response: Response,
+        territory_id: UUID | None = None,
+        near: Annotated[str | None, Query(max_length=60)] = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ) -> ItemsOut:
+        """ "Ayudar a mi comunidad": primero las limpiezas por verificar, luego lo que lleva
+        tiempo sin confirmaciones. Sin `near`, lo más antiguo primero. Sin datos de autores."""
+        point = _near(near)
+        # shortcut: revisa los 200 más relevantes; con más volumen, filtrar en SQL.
+        candidates = public_map.items(
+            statuses=[c for c in PublicCode if c is not PublicCode.RESOLVED],
+            category=None,
+            territory_id=territory_id,
+            near=point,
+            limit=200,
+        )
+        with public_map.engine.connect() as conn:
+            recent = PostgresValidationRepository(conn).validated_codes_since(
+                public_map.clock.now() - NEEDS_CHECK_AFTER
+            )
+        to_verify = PublicCode.CLEANUP_TO_VERIFY.value
+        chosen = [i for i in candidates if i.status_code == to_verify or i.code not in recent]
+        if point is None:
+            chosen.sort(key=lambda i: i.updated_at)
+        chosen.sort(key=lambda i: i.status_code != to_verify)  # estable: conserva el orden
+        response.headers["Cache-Control"] = PUBLIC_CACHE
+        return ItemsOut(items=[_item(i) for i in chosen[:limit]], next_cursor=None)
+
     @router.get("/critical-points/{code}", response_model=PlaceOut)
     def place(code: str, response: Response) -> PlaceOut:
         """Ficha pública de un lugar: estado, historial y limpiezas (sin datos de personas)."""
@@ -361,6 +400,7 @@ def build_router(public_map: PublicMap) -> APIRouter:
             linked = reports.linked_to_point(point.id)
             category = reports.point_categories([point.id]).get(point.id)
             interventions = PostgresInterventionRepository(conn).public_for_point(point.id)
+            community = PostgresValidationRepository(conn).summary(point.id)
             bucket = public_map.public_bucket
             # Solo las aprobadas por moderación (ADR-0011); public_urls descarta el resto.
             report_photos = public_urls(conn, bucket, reports.photo_ids([r[0] for r in linked]))
@@ -383,6 +423,11 @@ def build_router(public_map: PublicMap) -> APIRouter:
             reports_count=len(linked),
             recurrence_count=point.recurrence_count,
             photos=report_photos,
+            validation_summary=CommunityOut(
+                still_present=community.still_present,
+                appears_clean=community.appears_clean,
+                last_at=community.last_at,
+            ),
             interventions=[
                 InterventionOut(
                     status=_INTERVENTION_LABEL[i.status.value],

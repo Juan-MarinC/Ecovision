@@ -20,6 +20,7 @@ from ecovision.modules.monitoring.domain.model import PUBLIC_STATUS
 from ecovision.modules.monitoring.infrastructure.postgres import PostgresCriticalPointRepository
 from ecovision.modules.reports.application.ports import (
     Category,
+    CommunitySummary,
     LocatedPlace,
     PublicReportRecord,
 )
@@ -41,6 +42,7 @@ from ecovision.modules.reports.infrastructure.postgres import (
     SqlCategoryCatalog,
     SqlIdempotencyStore,
 )
+from ecovision.modules.validation.infrastructure.postgres import PostgresValidationRepository
 from ecovision.shared.anti_abuse import (
     REPORT_PER_DEVICE,
     REPORT_PER_IP,
@@ -172,6 +174,14 @@ class SqlReportsGateway:
     def public_report(self, code: str, reporter_token: str | None = None) -> PublicReportRecord:
         with self.engine.connect() as conn:
             record = GetPublicReport(PostgresReportRepository(conn)).execute(code, reporter_token)
+            if record.report_id is not None:
+                votes = PostgresValidationRepository(conn).summary(record.report_id)
+                record = replace(
+                    record,
+                    community=CommunitySummary(
+                        votes.still_present, votes.appears_clean, votes.last_at
+                    ),
+                )
             if record.critical_point_id is None:
                 return record
             state = PostgresCriticalPointRepository(conn).public_state(record.critical_point_id)

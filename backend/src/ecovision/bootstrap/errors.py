@@ -44,6 +44,9 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "MISSING_AFTER_PHOTO": (422, "Falta la foto de después"),
     "INVALID_VERIFICATION": (422, "La verificación no cumple los requisitos"),
     "INVALID_MAP_QUERY": (422, "Revisa los filtros del mapa"),
+    "TARGET_NOT_VALIDATABLE": (409, "Este lugar ya no necesita confirmaciones"),
+    "ALREADY_VALIDATED_RECENTLY": (429, "Ya confirmaste esto hace poco"),
+    "INVALID_VALIDATION": (422, "Revisa tu confirmación"),
 }
 
 

@@ -400,3 +400,12 @@ class PostgresCriticalPointRepository:
                 (CriticalPointStatus(h.to_status), h.reason_code, h.occurred_at) for h in history
             ),
         )
+
+    def by_code(self, public_code: str) -> tuple[UUID, CriticalPointStatus, datetime | None] | None:
+        """(id, estado, resuelto en) de un lugar por su código público."""
+        row = self._conn.execute(
+            text("""SELECT id, status, resolved_at FROM monitoring.critical_points
+                    WHERE public_code = :c"""),
+            {"c": public_code},
+        ).one_or_none()
+        return (row.id, CriticalPointStatus(row.status), row.resolved_at) if row else None

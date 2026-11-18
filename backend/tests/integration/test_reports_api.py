@@ -68,7 +68,18 @@ def purge_territory_data(name: str) -> None:
             " WHERE intervention_id = ANY(:ids)",
             ids=interventions,
         )
+        media += _ids(
+            conn,
+            "SELECT media_id FROM validation.validations WHERE media_id IS NOT NULL"
+            " AND (report_id = ANY(:ids) OR critical_point_id = ANY(:ids))",
+            ids=reports + points,
+        )
         for sql, ids in (
+            (
+                "DELETE FROM validation.validations"
+                " WHERE report_id = ANY(:ids) OR critical_point_id = ANY(:ids)",
+                reports + points,
+            ),
             ("DELETE FROM reports.report_status_history WHERE report_id = ANY(:ids)", reports),
             ("DELETE FROM reports.report_media WHERE report_id = ANY(:ids)", reports),
             ("DELETE FROM shared.idempotency_keys WHERE resource_id = ANY(:ids)", reports),

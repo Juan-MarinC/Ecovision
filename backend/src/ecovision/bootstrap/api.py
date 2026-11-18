@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
+from ecovision.bootstrap.community import SqlValidationGateway
 from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.field_work import SqlFieldWorkGateway
 from ecovision.bootstrap.identity import SqlIdentityGateway
@@ -34,6 +35,7 @@ from ecovision.modules.monitoring.api.admin_router import (
 )
 from ecovision.modules.reports.api.admin_router import build_admin_router
 from ecovision.modules.reports.api.router import build_router as reports_router
+from ecovision.modules.validation.api.router import build_router as validation_router
 from ecovision.shared.anti_abuse import LOCATE_PER_IP, enforce
 from ecovision.shared.infrastructure.config import Settings, get_settings
 from ecovision.shared.infrastructure.db import database_is_ready, make_engine
@@ -146,6 +148,8 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
     )
     app.include_router(reports_router(reports))
     app.include_router(public_map_router(PublicMap(db, settings.media_public_bucket)))
+    validations = SqlValidationGateway(db, storage, salt, settings.media_private_bucket)
+    app.include_router(validation_router(validations))
     staff = session_dependency(identity)
     app.include_router(build_admin_router(SqlModerationGateway(db, storage), staff))
     field_work = SqlFieldWorkGateway(db, storage, settings.media_private_bucket)

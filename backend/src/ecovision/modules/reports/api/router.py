@@ -86,6 +86,12 @@ class PointOut(BaseModel):
     lon: float
 
 
+class CommunityOut(BaseModel):
+    still_present: int
+    appears_clean: int
+    last_at: datetime | None
+
+
 class PublicReportOut(BaseModel):
     public_code: str
     category: str
@@ -97,6 +103,7 @@ class PublicReportOut(BaseModel):
     info_request: str | None
     critical_point_code: str | None
     merged_into: str | None
+    validation_summary: CommunityOut | None
     history: list[HistoryOut]
 
 
@@ -117,6 +124,13 @@ def _public(record: PublicReportRecord) -> PublicReportOut:
         info_request=record.info_request,
         critical_point_code=record.point_code,
         merged_into=record.merged_into,
+        validation_summary=CommunityOut(
+            still_present=record.community.still_present,
+            appears_clean=record.community.appears_clean,
+            last_at=record.community.last_at,
+        )
+        if record.community
+        else None,
         history=[HistoryOut(at=h.at, label=HISTORY_LABELS[h.status]) for h in record.history],
     )
 

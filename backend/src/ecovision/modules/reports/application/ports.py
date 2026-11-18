@@ -69,6 +69,15 @@ class HistoryEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class CommunitySummary:
+    """Aportes de vecinos (RN-13: informan, nunca cambian el estado)."""
+
+    still_present: int
+    appears_clean: int
+    last_at: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class PublicReportRecord:
     public_code: str
     category_name: str
@@ -87,6 +96,7 @@ class PublicReportRecord:
     point_status: PublicStatus | None = None
     report_id: UUID | None = None
     photo_urls: tuple[str, ...] = ()  # solo aprobadas y solo si el reporte fue aceptado
+    community: CommunitySummary | None = None
 
 
 @dataclass(frozen=True, slots=True)
