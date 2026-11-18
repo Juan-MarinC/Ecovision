@@ -7,11 +7,15 @@ from sqlalchemy import Engine
 from ecovision.modules.identity.application.use_cases import (
     Authenticate,
     AuthenticatedSession,
+    ConfirmMfaEnrollment,
     Login,
     LoginResult,
     Logout,
+    MfaSetup,
+    StartMfaEnrollment,
 )
 from ecovision.modules.identity.domain.model import InvalidCredentials
+from ecovision.modules.identity.infrastructure.aes_cipher import AesGcmCipher
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
 from ecovision.modules.identity.infrastructure.postgres_repositories import (
     PostgresSessionRepository,
@@ -29,10 +33,16 @@ class SqlIdentityGateway:
     engine: Engine
     salt: bytes
     hasher: Argon2Hasher
+    cipher: AesGcmCipher
     clock: Clock = SystemClock()
 
     def login(
-        self, email: str, password: str, ip: str | None, user_agent: str | None
+        self,
+        email: str,
+        password: str,
+        ip: str | None,
+        user_agent: str | None,
+        totp_code: str | None = None,
     ) -> LoginResult:
         ip_hash = pseudonymize(ip, self.salt)
         # Sin IP conocida no se usa un contador compartido (un atacante bloquearía a todos):
@@ -49,9 +59,10 @@ class SqlIdentityGateway:
                 self.hasher,
                 SqlAuditLog(conn),
                 self.clock,
+                self.cipher,
             )
             try:
-                result = use_case.execute(email, password, ip_hash, user_agent)
+                result = use_case.execute(email, password, ip_hash, user_agent, totp_code)
             except InvalidCredentials:
                 # El contador de fallos (bloqueo) y la auditoría deben persistir aunque falle.
                 conn.commit()
@@ -60,12 +71,32 @@ class SqlIdentityGateway:
             return result
 
     def authenticate(
-        self, session_token: str | None, csrf_token: str | None, mutating: bool
+        self,
+        session_token: str | None,
+        csrf_token: str | None,
+        mutating: bool,
+        allow_mfa_enrollment: bool = False,
     ) -> AuthenticatedSession:
         with self.engine.begin() as conn:
             return Authenticate(
                 PostgresSessionRepository(conn), PostgresStaffUserRepository(conn), self.clock
-            ).execute(session_token, csrf_token, mutating)
+            ).execute(session_token, csrf_token, mutating, allow_mfa_enrollment)
+
+    def start_mfa(self, session: AuthenticatedSession) -> MfaSetup:
+        with self.engine.begin() as conn:
+            return StartMfaEnrollment(PostgresStaffUserRepository(conn), self.cipher).execute(
+                session
+            )
+
+    def confirm_mfa(self, session: AuthenticatedSession, code: str) -> None:
+        with self.engine.begin() as conn:
+            ConfirmMfaEnrollment(
+                PostgresStaffUserRepository(conn),
+                PostgresSessionRepository(conn),
+                self.cipher,
+                SqlAuditLog(conn),
+                self.clock,
+            ).execute(session, code)
 
     def logout(self, session: AuthenticatedSession) -> None:
         with self.engine.begin() as conn:

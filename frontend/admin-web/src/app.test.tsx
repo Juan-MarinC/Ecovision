@@ -105,3 +105,22 @@ describe("punto crítico", () => {
     expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/admin/interventions/i1/start");
   });
 });
+
+describe("segundo factor (ADR-0008)", () => {
+  it("si la cuenta tiene TOTP, pide el código y lo reenvía con las mismas credenciales", async () => {
+    const { Login } = await import("./pages/Login");
+    const user = { id: "u", email: "a@b.c", roles: [], mfa_enabled: true, mfa_required: true };
+    const fetchMock = respond([{ code: "MFA_REQUIRED", detail: "Escribe el código" }, 401], [{ csrf_token: "c", user }]);
+    const onLogin = vi.fn();
+    render(<Login onLogin={onLogin} />);
+    fireEvent.change(screen.getByLabelText("Correo"), { target: { value: "a@b.c" } });
+    fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "secreto-largo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    const code = await screen.findByLabelText("Código de tu app de autenticación");
+    expect(code).toHaveFocus();
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verificar código" }));
+    await vi.waitFor(() => expect(onLogin).toHaveBeenCalledWith(user));
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ email: "a@b.c", password: "secreto-largo", totp_code: "123456" });
+  });
+});

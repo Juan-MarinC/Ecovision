@@ -64,7 +64,7 @@ jobs:
       - name: .env efímero con contraseñas aleatorias (solo para este job)
         run: |
           cp .env.example .env
-          for k in admin migrator app s3-key s3-secret sal; do
+          for k in admin migrator app s3-key s3-secret sal mfa; do
             sed -i "s/cambia-esto-$k/$(openssl rand -hex 16)/" .env
           done
       - name: Stack completo (BD, S3, migraciones, API, worker y proxy)

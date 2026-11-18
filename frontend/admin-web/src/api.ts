@@ -60,15 +60,29 @@ const json = (method: string, body: unknown, version?: number): RequestInit & { 
 
 // --- Sesión -------------------------------------------------------------------------------------
 
-export type Me = { id: string; email: string; roles: { role: string; territory_id: string | null; organization_id: string | null }[] };
+export type Me = {
+  id: string;
+  email: string;
+  roles: { role: string; territory_id: string | null; organization_id: string | null }[];
+  mfa_enabled: boolean;
+  mfa_required: boolean; // ADR-0008: obligatorio para ADMIN
+};
 
-export async function login(email: string, password: string): Promise<Me> {
-  const r = await request<{ csrf_token: string; user: Me }>("/api/v1/admin/auth/login", json("POST", { email, password }));
+/** Si la cuenta tiene TOTP, el primer intento responde MFA_REQUIRED y se repite con el código. */
+export async function login(email: string, password: string, totpCode?: string): Promise<Me> {
+  const r = await request<{ csrf_token: string; user: Me }>(
+    "/api/v1/admin/auth/login",
+    json("POST", { email, password, ...(totpCode ? { totp_code: totpCode } : {}) }),
+  );
   sessionStorage.setItem(CSRF_KEY, r.csrf_token);
   return r.user;
 }
 
 export const me = () => request<Me>("/api/v1/admin/auth/me");
+
+export const startMfa = () => request<{ manual_key: string; otpauth_uri: string }>("/api/v1/admin/auth/mfa/setup", { method: "POST" });
+
+export const confirmMfa = (code: string) => request<void>("/api/v1/admin/auth/mfa/confirm", json("POST", { code }));
 
 export async function logout(): Promise<void> {
   try {

@@ -4,6 +4,7 @@ import { type Me, logout, me, setSessionLostHandler } from "./api";
 import "./index.css";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
+import { MfaSetup } from "./pages/MfaSetup";
 import { PointDetail } from "./pages/PointDetail";
 import { Points } from "./pages/Points";
 import { ReportDetail } from "./pages/ReportDetail";
@@ -29,6 +30,14 @@ function App() {
           setUser(u);
           navigate(path);
         }}
+      />
+    );
+  if (user.mfa_required && !user.mfa_enabled)
+    return (
+      <MfaSetup
+        email={user.email}
+        onDone={() => me().then(setUser)}
+        onLogout={() => logout().finally(() => setUser(null))}
       />
     );
 

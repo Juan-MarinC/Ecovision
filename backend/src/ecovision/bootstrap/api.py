@@ -28,6 +28,7 @@ from ecovision.modules.geospatial.infrastructure.postgis_repository import (
 )
 from ecovision.modules.identity.api.router import build_router as identity_router
 from ecovision.modules.identity.api.router import session_dependency
+from ecovision.modules.identity.infrastructure.aes_cipher import AesGcmCipher
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
 from ecovision.modules.interventions.api.admin_router import (
     build_admin_router as interventions_admin_router,
@@ -136,7 +137,8 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
 
     app.include_router(geospatial_router(locate, coverage))
 
-    identity = SqlIdentityGateway(db, salt, Argon2Hasher())
+    cipher = AesGcmCipher(settings.mfa_encryption_key.get_secret_value())
+    identity = SqlIdentityGateway(db, salt, Argon2Hasher(), cipher)
     app.include_router(identity_router(identity, settings.session_cookie_secure))
 
     reports = SqlReportsGateway(

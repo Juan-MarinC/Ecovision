@@ -140,7 +140,9 @@ Todas requieren sesión. Entre corchetes, el permiso necesario. El alcance terri
 
 | Método | Ruta | Cuerpo / Respuesta |
 |---|---|---|
-| POST | `/auth/login` | ✅ `{email, password}` → **200** `{csrf_token, user}` + cookie `ev_session` (`HttpOnly; SameSite=Strict; Path=/api/v1/admin`; `Secure` fuera de desarrollo local). Un 204 no puede llevar el token CSRF en el cuerpo, por eso es 200. 401 genérico `INVALID_CREDENTIALS` (no revela si el email existe ni si la cuenta está bloqueada). `totp_code` llega en F4 y el 429 con T-2.12. |
+| POST | `/auth/login` | ✅ `{email, password}` → **200** `{csrf_token, user}` + cookie `ev_session` (`HttpOnly; SameSite=Strict; Path=/api/v1/admin`; `Secure` fuera de desarrollo local). Un 204 no puede llevar el token CSRF en el cuerpo, por eso es 200. 401 genérico `INVALID_CREDENTIALS` (no revela si el email existe ni si la cuenta está bloqueada). `{email, password, totp_code?}`: si la cuenta tiene TOTP, sin código responde 401 `MFA_REQUIRED` (sin contar como fallo) y con un código erróneo o repetido 401 `MFA_INVALID` (cuenta para el bloqueo). Un ADMIN sin TOTP solo puede usar `/auth/me`, `/auth/logout` y `/auth/mfa/*`; el resto responde 403 `MFA_ENROLLMENT_REQUIRED`. |
+| POST | `/auth/mfa/setup` | Genera un secreto pendiente → `{manual_key, otpauth_uri}` (`Cache-Control: no-store`). 422 si ya está activo. |
+| POST | `/auth/mfa/confirm` | `{code}` → 204 y activa el TOTP; 422 si el código no coincide. |
 | POST | `/auth/logout` | ✅ 204. Exige la cabecera `X-CSRF-Token` (si falta, 403 `CSRF_FAILED`) y revoca la sesión en el servidor. |
 | GET | `/auth/me` | ✅ `{id, email, roles:[{role, territory_id, organization_id}]}`. 401 `NOT_AUTHENTICATED` sin sesión válida. |
 | POST | `/auth/password` | Cambio de contraseña: `{current_password, new_password}` (mínimo 12 caracteres, comprobación contra una lista de contraseñas comunes) |

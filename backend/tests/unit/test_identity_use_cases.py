@@ -21,6 +21,7 @@ from ecovision.modules.identity.domain.model import (
     Role,
     RoleAssignment,
 )
+from ecovision.modules.identity.domain.totp import MfaEnrollmentRequired
 
 PASSWORD = "cielo verde sobre Castilla"  # noqa: S105 - credencial sintética de test
 
@@ -179,15 +180,24 @@ def test_account_locks_after_five_failures_even_with_correct_password(env: dict[
 def test_authenticate_requires_csrf_only_for_mutations(env: dict[str, Any]) -> None:
     result = login(env).execute("ana@example.org", PASSWORD, None, None)
     auth = authenticate(env)
+    # Ana es ADMIN sin TOTP: aquí solo pasa donde se permite el alta del segundo factor.
+    enrol = {"allow_mfa_enrollment": True}
     assert (
-        auth.execute(result.session_token, None, mutating=False).principal.email
+        auth.execute(result.session_token, None, mutating=False, **enrol).principal.email
         == "ana@example.org"
     )
     with pytest.raises(CsrfCheckFailed):
-        auth.execute(result.session_token, None, mutating=True)
+        auth.execute(result.session_token, None, mutating=True, **enrol)
     with pytest.raises(CsrfCheckFailed):
-        auth.execute(result.session_token, "otro-token", mutating=True)
-    assert auth.execute(result.session_token, result.csrf_token, mutating=True)
+        auth.execute(result.session_token, "otro-token", mutating=True, **enrol)
+    assert auth.execute(result.session_token, result.csrf_token, mutating=True, **enrol)
+
+
+def test_admin_without_totp_can_only_enrol(env: dict[str, Any]) -> None:
+    """ADR-0008: TOTP obligatorio para ADMIN; hasta configurarlo, el resto del panel se niega."""
+    result = login(env).execute("ana@example.org", PASSWORD, None, None)
+    with pytest.raises(MfaEnrollmentRequired):
+        authenticate(env).execute(result.session_token, None, mutating=False)
 
 
 def test_session_expires_after_inactivity(env: dict[str, Any]) -> None:

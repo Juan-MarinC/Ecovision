@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # Sal para seudonimizar IPs y dispositivos (HMAC). Secreta y distinta por entorno.
     # shortcut: sal fija, sin rotación; rotarla periódicamente antes del piloto (G4).
     hash_salt: SecretStr
+    # Clave del cifrado del secreto TOTP en reposo (AES-256-GCM). Cambiarla invalida los TOTP.
+    mfa_encryption_key: SecretStr
     # Solo se desactiva en desarrollo local sobre http (la cookie Secure exige https).
     session_cookie_secure: bool = True
     # Almacenamiento de objetos S3-compatible (ADR-0006).

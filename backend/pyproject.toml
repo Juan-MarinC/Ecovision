@@ -17,6 +17,7 @@ dependencies = [
   "pillow>=13.0,<14",
   "boto3>=1.44,<2",
   "python-multipart>=0.0.34,<0.1",  # formularios multipart (fotos) en FastAPI
+  "cryptography>=50,<51",  # AES-GCM para el secreto TOTP en reposo (ADR-0008)
 ]
 
 [project.optional-dependencies]

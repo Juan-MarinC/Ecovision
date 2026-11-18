@@ -3,6 +3,7 @@
 python -m ecovision.bootstrap.cli import-medellin-territories
 python -m ecovision.bootstrap.cli set-reporting NEIGHBORHOOD 0504 --enable
 python -m ecovision.bootstrap.cli create-admin --email admin@example.org
+python -m ecovision.bootstrap.cli reset-mfa --email admin@example.org
 python -m ecovision.bootstrap.cli init-storage
 python -m ecovision.bootstrap.cli upload-basemap medellin.pmtiles
 """
@@ -21,10 +22,11 @@ from ecovision.modules.geospatial.infrastructure.medellin_arcgis_feed import Med
 from ecovision.modules.geospatial.infrastructure.postgis_repository import (
     PostgisTerritoryRepository,
 )
-from ecovision.modules.identity.application.use_cases import CreateStaffUser
+from ecovision.modules.identity.application.use_cases import CreateStaffUser, ResetMfa
 from ecovision.modules.identity.domain.model import Role, RoleAssignment
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
 from ecovision.modules.identity.infrastructure.postgres_repositories import (
+    PostgresSessionRepository,
     PostgresStaffUserRepository,
 )
 from ecovision.shared.infrastructure.audit_sql import SqlAuditLog
@@ -51,6 +53,10 @@ def main(argv: list[str] | None = None) -> int:
     admin = sub.add_parser("create-admin", help="Crea un administrador (pide la contraseña)")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name")
+    reset = sub.add_parser(
+        "reset-mfa", help="Quita el TOTP de una cuenta (lo volverá a configurar)"
+    )
+    reset.add_argument("--email", required=True)
     args = parser.parse_args(argv)
 
     password = None
@@ -99,6 +105,15 @@ def main(argv: list[str] | None = None) -> int:
                     TerritoryLevel(args.level), args.code, args.enable
                 )
                 print(f"{n} territorio(s) actualizados: reporting_enabled={args.enable}")
+            elif args.command == "reset-mfa":
+                # Recuperación (teléfono perdido): solo quien opera el servidor. Queda auditado.
+                ResetMfa(
+                    PostgresStaffUserRepository(conn),
+                    PostgresSessionRepository(conn),
+                    SqlAuditLog(conn),
+                    SystemClock(),
+                ).execute(args.email)
+                print("Segundo factor quitado: deberá configurarlo al entrar.")
             else:
                 assert password is not None
                 user_id = CreateStaffUser(

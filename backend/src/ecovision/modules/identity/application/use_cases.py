@@ -2,10 +2,12 @@ import hashlib
 import hmac
 import secrets
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from ecovision.modules.identity.application.ports import (
     PasswordHasher,
+    SecretCipher,
     SessionRepository,
     StaffUserRepository,
 )
@@ -22,6 +24,17 @@ from ecovision.modules.identity.domain.model import (
     SessionPolicy,
     validate_new_password,
 )
+from ecovision.modules.identity.domain.totp import (
+    InvalidMfaCode,
+    MfaEnrollmentError,
+    MfaEnrollmentRequired,
+    MfaRequired,
+    manual_key,
+    matching_step,
+    mfa_required,
+    new_secret,
+    provisioning_uri,
+)
 from ecovision.shared.audit import AuditLog
 from ecovision.shared.kernel import Clock, new_id
 
@@ -35,6 +48,7 @@ def token_hash(token: str) -> bytes:
 class AuthenticatedSession:
     session_id: UUID
     principal: Principal
+    mfa_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,11 +101,17 @@ class Login:
     hasher: PasswordHasher
     audit: AuditLog
     clock: Clock
+    cipher: SecretCipher | None = None
     lockout: LockoutPolicy = LockoutPolicy()
     session_policy: SessionPolicy = SessionPolicy()
 
     def execute(
-        self, email: str, password: str, ip_hash: bytes | None, user_agent: str | None
+        self,
+        email: str,
+        password: str,
+        ip_hash: bytes | None,
+        user_agent: str | None,
+        totp_code: str | None = None,
     ) -> LoginResult:
         now = self.clock.now()
         try:
@@ -125,6 +145,17 @@ class Login:
             )
             raise InvalidCredentials("Correo o contraseña incorrectos")
 
+        if user.mfa_secret_enc is not None:
+            self._check_totp(
+                user.id,
+                user.mfa_secret_enc,
+                user.mfa_last_step,
+                user.failed_logins,
+                totp_code,
+                now,
+                ip_hash,
+            )
+
         new_hash = (
             self.hasher.hash(password) if self.hasher.needs_rehash(user.password_hash) else None
         )
@@ -144,6 +175,8 @@ class Login:
             expires_at=now + self.session_policy.absolute,
             ip_hash=ip_hash,
             user_agent=user_agent,
+            # Solo se llega aquí con TOTP si _check_totp aceptó el código de esta petición.
+            mfa_verified=user.mfa_secret_enc is not None,
         )
         self.audit.record(
             action="LOGIN_SUCCEEDED",
@@ -154,7 +187,40 @@ class Login:
             ip_hash=ip_hash,
         )
         principal = Principal(user.id, user.email, self.users.active_assignments(user.id))
-        return LoginResult(session_token, csrf_token, AuthenticatedSession(session_id, principal))
+        session = AuthenticatedSession(session_id, principal, user.mfa_secret_enc is not None)
+        return LoginResult(session_token, csrf_token, session)
+
+    def _check_totp(
+        self,
+        user_id: UUID,
+        encrypted: bytes,
+        last_step: int | None,
+        failed_logins: int,
+        code: str | None,
+        now: datetime,
+        ip_hash: bytes | None,
+    ) -> None:
+        """La contraseña ya fue correcta. Sin código se pide (no cuenta como fallo); un código
+        incorrecto o repetido cuenta para el bloqueo, como una contraseña errónea."""
+        if not code:
+            raise MfaRequired("Escribe el código de 6 dígitos de tu app de autenticación")
+        assert self.cipher is not None, "Login necesita el cifrador para cuentas con TOTP"
+        secret = self.cipher.decrypt(encrypted, user_id.bytes)
+        step = matching_step(secret, code, now.timestamp(), last_step)
+        if step is None:
+            failures = failed_logins + 1
+            self.users.record_login_failure(
+                user_id, failures, self.lockout.locked_until_after_failure(failures, now)
+            )
+            self.audit.record(
+                action="LOGIN_FAILED",
+                actor_type="STAFF",
+                actor_id=user_id,
+                ip_hash=ip_hash,
+                after={"reason": "bad_totp"},
+            )
+            raise InvalidMfaCode("El código no es válido o ya se usó. Espera al siguiente")
+        self.users.record_mfa_step(user_id, step)
 
 
 @dataclass
@@ -167,7 +233,11 @@ class Authenticate:
     session_policy: SessionPolicy = SessionPolicy()
 
     def execute(
-        self, session_token: str | None, csrf_token: str | None, mutating: bool
+        self,
+        session_token: str | None,
+        csrf_token: str | None,
+        mutating: bool,
+        allow_mfa_enrollment: bool = False,
     ) -> AuthenticatedSession:
         if not session_token:
             raise NotAuthenticated("Inicia sesión para continuar")
@@ -192,7 +262,13 @@ class Authenticate:
         principal = Principal(
             record.user_id, record.email, self.users.active_assignments(record.user_id)
         )
-        return AuthenticatedSession(record.id, principal)
+        if (
+            not record.mfa_verified
+            and mfa_required(principal.assignments)
+            and not allow_mfa_enrollment
+        ):
+            raise MfaEnrollmentRequired("Configura el segundo factor (TOTP) antes de continuar")
+        return AuthenticatedSession(record.id, principal, record.mfa_verified)
 
 
 @dataclass
@@ -209,4 +285,77 @@ class Logout:
             actor_id=session.principal.user_id,
             resource_type="session",
             resource_id=session.session_id,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class MfaSetup:
+    manual_key: str
+    uri: str
+
+
+@dataclass
+class StartMfaEnrollment:
+    """Genera un secreto pendiente; no se activa hasta confirmarlo con un código válido."""
+
+    users: StaffUserRepository
+    cipher: SecretCipher
+
+    def execute(self, session: AuthenticatedSession) -> MfaSetup:
+        user_id = session.principal.user_id
+        enabled, _, _ = self.users.mfa_state(user_id)
+        if enabled is not None:
+            raise MfaEnrollmentError("El segundo factor ya está activo en esta cuenta")
+        secret = new_secret()
+        self.users.set_mfa_pending(user_id, self.cipher.encrypt(secret, user_id.bytes))
+        return MfaSetup(manual_key(secret), provisioning_uri(secret, session.principal.email))
+
+
+@dataclass
+class ConfirmMfaEnrollment:
+    users: StaffUserRepository
+    sessions: SessionRepository
+    cipher: SecretCipher
+    audit: AuditLog
+    clock: Clock
+
+    def execute(self, session: AuthenticatedSession, code: str) -> None:
+        user_id = session.principal.user_id
+        enabled, pending, _ = self.users.mfa_state(user_id)
+        if enabled is not None or pending is None:
+            raise MfaEnrollmentError("Empieza de nuevo la configuración del segundo factor")
+        step = matching_step(
+            self.cipher.decrypt(pending, user_id.bytes), code, self.clock.now().timestamp(), None
+        )
+        if step is None:
+            raise MfaEnrollmentError("El código no coincide. Revisa la hora del teléfono")
+        self.users.enable_mfa(user_id, pending, step)
+        # Solo esta sesión queda verificada; las abiertas antes sin código se cierran.
+        self.sessions.mark_mfa_verified(session.session_id)
+        self.sessions.revoke_all_except(user_id, session.session_id, self.clock.now())
+        self.audit.record(
+            action="MFA_ENABLED",
+            actor_type="STAFF",
+            actor_id=user_id,
+            resource_type="user",
+            resource_id=user_id,
+        )
+
+
+@dataclass
+class ResetMfa:
+    """Recuperación por CLI (quien opera el servidor): la persona vuelve a configurarlo."""
+
+    users: StaffUserRepository
+    sessions: SessionRepository
+    audit: AuditLog
+    clock: Clock
+
+    def execute(self, email: str) -> None:
+        user_id = self.users.reset_mfa(Email(email))
+        if user_id is None:
+            raise InvalidEmail("No existe un usuario con ese correo")
+        self.sessions.revoke_all_except(user_id, None, self.clock.now())  # todas, por si acaso
+        self.audit.record(
+            action="MFA_RESET", actor_type="SYSTEM", resource_type="user", resource_id=user_id
         )

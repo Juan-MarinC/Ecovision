@@ -11,6 +11,7 @@ from sqlalchemy import Engine, text
 from ecovision.bootstrap.api import create_app
 from ecovision.modules.identity.application.use_cases import CreateStaffUser
 from ecovision.modules.identity.domain.model import Role, RoleAssignment
+from ecovision.modules.identity.infrastructure.aes_cipher import AesGcmCipher
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
 from ecovision.modules.identity.infrastructure.postgres_repositories import (
     PostgresStaffUserRepository,
@@ -21,6 +22,7 @@ from ecovision.shared.kernel import SystemClock
 
 pytestmark = pytest.mark.integration
 PASSWORD = "cielo verde sobre Castilla"  # noqa: S105 - credencial sintética de test
+CIPHER = AesGcmCipher(get_settings().mfa_encryption_key.get_secret_value())
 
 
 @pytest.fixture
@@ -138,7 +140,7 @@ def test_parallel_failed_logins_cannot_bypass_the_lockout(
     from ecovision.bootstrap.identity import SqlIdentityGateway
     from ecovision.modules.identity.domain.model import InvalidCredentials
 
-    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher())
+    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher(), CIPHER)
 
     def attempt(_: int) -> None:
         with pytest.raises(InvalidCredentials):
@@ -205,7 +207,7 @@ def test_unknown_ip_does_not_share_one_bucket_across_accounts(app_engine: Engine
     from ecovision.modules.identity.domain.model import InvalidCredentials
     from ecovision.shared.anti_abuse import RateLimited
 
-    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher())
+    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher(), CIPHER)
     for _ in range(12):  # muchas cuentas distintas sin IP: ninguna queda limitada
         with pytest.raises(InvalidCredentials):
             gateway.login(f"nadie-{uuid4()}@example.org", "x", None, None)

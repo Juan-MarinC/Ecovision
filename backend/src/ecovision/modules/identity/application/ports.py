@@ -14,6 +14,8 @@ class StaffUserRecord:
     active: bool
     failed_logins: int
     locked_until: datetime | None
+    mfa_secret_enc: bytes | None = None
+    mfa_last_step: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +28,7 @@ class SessionRecord:
     last_seen_at: datetime
     expires_at: datetime
     revoked: bool
+    mfa_verified: bool = False  # esta sesión pasó el segundo factor
 
 
 class StaffUserRepository(Protocol):
@@ -55,6 +58,19 @@ class StaffUserRepository(Protocol):
         self, user_id: UUID, assignment: RoleAssignment, granted_by: UUID | None, now: datetime
     ) -> None: ...
 
+    # --- Segundo factor (TOTP) ---
+    def mfa_state(self, user_id: UUID) -> tuple[bytes | None, bytes | None, int | None]:
+        """(secreto cifrado, secreto pendiente cifrado, último paso usado), bloqueando la fila."""
+        ...
+
+    def set_mfa_pending(self, user_id: UUID, encrypted: bytes) -> None: ...
+
+    def enable_mfa(self, user_id: UUID, encrypted: bytes, step: int) -> None: ...
+
+    def record_mfa_step(self, user_id: UUID, step: int) -> None: ...
+
+    def reset_mfa(self, email: Email) -> UUID | None: ...
+
 
 class SessionRepository(Protocol):
     def add(
@@ -68,6 +84,7 @@ class SessionRepository(Protocol):
         expires_at: datetime,
         ip_hash: bytes | None,
         user_agent: str | None,
+        mfa_verified: bool = False,
     ) -> None: ...
 
     def by_token_hash(self, token_hash: bytes) -> SessionRecord | None: ...
@@ -75,6 +92,12 @@ class SessionRepository(Protocol):
     def touch(self, session_id: UUID, now: datetime) -> None: ...
 
     def revoke(self, session_id: UUID, now: datetime) -> None: ...
+
+    def mark_mfa_verified(self, session_id: UUID) -> None: ...
+
+    def revoke_all_except(self, user_id: UUID, keep: UUID | None, now: datetime) -> None:
+        """Cierra las demás sesiones de la persona (al activar o quitar el TOTP)."""
+        ...
 
 
 class PasswordHasher(Protocol):
@@ -86,3 +109,9 @@ class PasswordHasher(Protocol):
         ...
 
     def needs_rehash(self, password_hash: str) -> bool: ...
+
+
+class SecretCipher(Protocol):
+    def encrypt(self, plain: bytes, context: bytes) -> bytes: ...
+
+    def decrypt(self, blob: bytes, context: bytes) -> bytes: ...
