@@ -56,6 +56,10 @@ class ReportStatus(StrEnum):
 
 
 TERMINAL = frozenset({ReportStatus.ACCEPTED, ReportStatus.REJECTED, ReportStatus.DUPLICATE})
+# Se publican en el mapa como "Pendiente de verificación" (RN-31).
+PUBLIC_PENDING = frozenset(
+    {ReportStatus.RECEIVED, ReportStatus.UNDER_REVIEW, ReportStatus.NEEDS_INFO}
+)
 
 
 class LocationSource(StrEnum):
@@ -101,7 +105,7 @@ HISTORY_LABELS = {
 
 
 def public_status(status: ReportStatus) -> PublicStatus:
-    # ACCEPTED muestra el estado de su punto crítico (F4); hasta entonces, "confirmado".
+    # ACCEPTED: el composition root lo sustituye por el estado de su punto crítico.
     return _PUBLIC.get(status, PublicStatus("CONFIRMED", "Problema confirmado", "red"))
 
 

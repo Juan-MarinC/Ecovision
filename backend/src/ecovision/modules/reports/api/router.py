@@ -95,11 +95,13 @@ class PublicReportOut(BaseModel):
     public_location: PointOut
     photos: list[str]
     info_request: str | None
+    critical_point_code: str | None
+    merged_into: str | None
     history: list[HistoryOut]
 
 
 def _status(record: PublicReportRecord) -> StatusOut:
-    s = public_status(record.status)
+    s = record.point_status or public_status(record.status)
     return StatusOut(code=s.code, label=s.label, color=s.color)
 
 
@@ -113,6 +115,8 @@ def _public(record: PublicReportRecord) -> PublicReportOut:
         public_location=PointOut(lat=record.public_lat, lon=record.public_lon),
         photos=[],  # solo fotos aprobadas por moderación (ADR-0011); la moderación llega en F4
         info_request=record.info_request,
+        critical_point_code=record.point_code,
+        merged_into=record.merged_into,
         history=[HistoryOut(at=h.at, label=HISTORY_LABELS[h.status]) for h in record.history],
     )
 

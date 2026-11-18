@@ -1,6 +1,6 @@
 """Cableado del módulo reports. Aquí, y solo aquí, se conecta con geospatial y media."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from sqlalchemy import Connection, Engine
@@ -15,6 +15,8 @@ from ecovision.modules.geospatial.domain.model import (
 from ecovision.modules.geospatial.infrastructure.postgis_repository import (
     PostgisTerritoryRepository,
 )
+from ecovision.modules.monitoring.domain.model import PUBLIC_STATUS
+from ecovision.modules.monitoring.infrastructure.postgres import PostgresCriticalPointRepository
 from ecovision.modules.reports.application.ports import (
     Category,
     LocatedPlace,
@@ -27,7 +29,12 @@ from ecovision.modules.reports.application.use_cases import (
     SubmitReportCommand,
     SubmitReportResult,
 )
-from ecovision.modules.reports.domain.model import LocationSource, OutOfCoverage, SpecialSubtype
+from ecovision.modules.reports.domain.model import (
+    LocationSource,
+    OutOfCoverage,
+    PublicStatus,
+    SpecialSubtype,
+)
 from ecovision.modules.reports.infrastructure.postgres import (
     PostgresReportRepository,
     SqlCategoryCatalog,
@@ -162,7 +169,16 @@ class SqlReportsGateway:
 
     def public_report(self, code: str) -> PublicReportRecord:
         with self.engine.connect() as conn:
-            return GetPublicReport(PostgresReportRepository(conn)).execute(code)
+            record = GetPublicReport(PostgresReportRepository(conn)).execute(code)
+            if record.critical_point_id is None:
+                return record
+            state = PostgresCriticalPointRepository(conn).public_state(record.critical_point_id)
+        if state is None:
+            return record
+        s = PUBLIC_STATUS[state[1]]  # un reporte aceptado muestra el estado de su lugar (§3.4)
+        return replace(
+            record, point_code=state[0], point_status=PublicStatus(s.code, s.label, s.color)
+        )
 
     def add_photo(
         self, code: str, reporter_token: str | None, photo: bytes, ip: str | None

@@ -3,7 +3,12 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from ecovision.modules.reports.domain.model import LocationSource, ReportStatus, SpecialSubtype
+from ecovision.modules.reports.domain.model import (
+    LocationSource,
+    PublicStatus,
+    ReportStatus,
+    SpecialSubtype,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +80,11 @@ class PublicReportRecord:
     public_lon: float
     info_request: str | None
     history: tuple[HistoryEntry, ...]
+    critical_point_id: UUID | None = None
+    merged_into: str | None = None
+    # Un reporte aceptado muestra el estado de su lugar (§3.4); lo completa el composition root.
+    point_code: str | None = None
+    point_status: PublicStatus | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,3 +258,17 @@ class ModerationDetail:
     report: AdminReport
     nearby_reports: tuple[NearbyReport, ...]
     nearby_points: tuple[NearbyPointView, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PublicPending:
+    """Reporte aún sin decidir, tal como se publica (ubicación aproximada, sin fotos)."""
+
+    public_code: str
+    category_code: str
+    category_name: str
+    lat: float
+    lon: float
+    neighborhood: str
+    updated_at: datetime
+    distance_m: float | None

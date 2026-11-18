@@ -167,6 +167,21 @@ class PostgresInterventionRepository:
         found = [p for _, p in self._photos([intervention_id]) if p.media_id == media_id]
         return found[0] if found else None
 
+    def public_for_point(
+        self, point_id: UUID
+    ) -> list[tuple[InterventionStatus, datetime | None, datetime | None, str | None]]:
+        """(estado, inicio, fin, organización). Nunca el nombre de un responsable: puede ser una
+        persona. Las canceladas no se publican."""
+        rows = self._conn.execute(
+            text("""SELECT i.status, i.started_at, i.completed_at, o.name
+                    FROM interventions.interventions i
+                    LEFT JOIN identity.organizations o ON o.id = i.organization_id
+                    WHERE i.critical_point_id = :cp AND i.status <> 'CANCELLED'
+                    ORDER BY i.created_at, i.id"""),
+            {"cp": point_id},
+        ).all()
+        return [(InterventionStatus(r.status), r.started_at, r.completed_at, r.name) for r in rows]
+
     def _photos(self, ids: list[UUID]) -> list[tuple[UUID, InterventionPhoto]]:
         rows = self._conn.execute(
             text("""SELECT m.intervention_id, m.media_id, m.phase, o.bucket, o.object_key,

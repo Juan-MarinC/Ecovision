@@ -87,3 +87,30 @@ class PointAdminDetail:
     point: PointDetail
     reports: tuple[LinkedReport, ...]
     interventions: tuple[PointIntervention, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PublicPoint:
+    id: UUID
+    public_code: str
+    status: CriticalPointStatus
+    recurrence_count: int
+    lat: float
+    lon: float
+    neighborhood: str
+    updated_at: datetime
+    distance_m: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class PublicPointDetail:
+    id: UUID
+    public_code: str
+    status: CriticalPointStatus
+    recurrence_count: int
+    opened_at: datetime
+    lat: float
+    lon: float
+    neighborhood: str
+    commune: str
+    history: tuple[tuple[CriticalPointStatus, str | None, datetime], ...]

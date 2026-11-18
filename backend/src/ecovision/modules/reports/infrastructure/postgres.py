@@ -15,10 +15,11 @@ from ecovision.modules.reports.application.ports import (
     ModerationView,
     NearbyReport,
     NewReport,
+    PublicPending,
     PublicReportRecord,
     ReporterView,
 )
-from ecovision.modules.reports.domain.model import TERMINAL, ReportStatus
+from ecovision.modules.reports.domain.model import PUBLIC_PENDING, TERMINAL, ReportStatus
 from ecovision.shared.kernel import VersionConflict
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # [H] RN-05
@@ -131,11 +132,13 @@ class PostgresReportRepository:
             text("""SELECT r.id, r.public_code, c.name_es, r.status, r.submitted_at,
                            n.name AS neighborhood, cm.name AS commune,
                            ST_Y(r.public_location) AS lat, ST_X(r.public_location) AS lon,
-                           r.info_request_message
+                           r.info_request_message, r.critical_point_id,
+                           d.public_code AS merged_into
                     FROM reports.reports r
                     JOIN reports.waste_categories c ON c.code = r.category_code
                     JOIN geo.territories n ON n.id = r.territory_id
                     JOIN geo.territories cm ON cm.id = n.parent_id
+                    LEFT JOIN reports.reports d ON d.id = r.duplicate_of_id
                     WHERE r.public_code = :c"""),
             {"c": public_code},
         ).one_or_none()
@@ -157,6 +160,8 @@ class PostgresReportRepository:
             public_lon=row.lon,
             info_request=row.info_request_message,
             history=tuple(HistoryEntry(ReportStatus(h.to_status), h.occurred_at) for h in history),
+            critical_point_id=row.critical_point_id,
+            merged_into=row.merged_into,
         )
 
     def reporter_view(self, public_code: str) -> ReporterView | None:
@@ -450,3 +455,93 @@ class PostgresReportRepository:
             {"cp": point_id},
         ).all()
         return [(r.id, r.public_code, r.submitted_at) for r in rows]
+
+    # --- Lecturas públicas del mapa (RN-31: pendientes en amarillo, sin fotos) ---------------
+
+    def public_pending(
+        self,
+        *,
+        category: str | None,
+        bbox: tuple[float, float, float, float] | None,
+        territory_ids: list[UUID] | None,
+        near: tuple[float, float] | None,
+        before: tuple[datetime, str] | None,
+        limit: int,
+    ) -> list[PublicPending]:
+        rows = self._conn.execute(
+            text("""SELECT r.public_code, r.category_code, c.name_es,
+                           ST_Y(r.public_location) AS lat, ST_X(r.public_location) AS lon,
+                           n.name AS neighborhood, r.updated_at,
+                           CASE WHEN CAST(:near_lat AS float8) IS NULL THEN NULL
+                                ELSE ST_Distance(r.public_location::geography,
+                                       ST_SetSRID(ST_MakePoint(CAST(:near_lon AS float8),
+                                                  CAST(:near_lat AS float8)), 4326)::geography)
+                           END AS d
+                    FROM reports.reports r
+                    JOIN reports.waste_categories c ON c.code = r.category_code
+                    JOIN geo.territories n ON n.id = r.territory_id
+                    WHERE r.status = ANY(:pending)
+                      AND (CAST(:category AS text) IS NULL OR r.category_code = :category)
+                      AND (CAST(:min_lon AS float8) IS NULL OR r.public_location &&
+                           ST_MakeEnvelope(:min_lon, :min_lat, :max_lon, :max_lat, 4326))
+                      AND (CAST(:territories AS uuid[]) IS NULL
+                           OR r.territory_id = ANY(CAST(:territories AS uuid[])))
+                      AND (CAST(:before_at AS timestamptz) IS NULL
+                           OR (r.updated_at, r.public_code)
+                              < (CAST(:before_at AS timestamptz), CAST(:before_code AS text)))
+                    ORDER BY d ASC NULLS LAST, r.updated_at DESC, r.public_code DESC
+                    LIMIT :limit"""),
+            {
+                "pending": [s.value for s in PUBLIC_PENDING],
+                "category": category,
+                "min_lon": bbox[0] if bbox else None,
+                "min_lat": bbox[1] if bbox else None,
+                "max_lon": bbox[2] if bbox else None,
+                "max_lat": bbox[3] if bbox else None,
+                "territories": territory_ids,
+                "near_lat": near[0] if near else None,
+                "near_lon": near[1] if near else None,
+                "before_at": before[0] if before else None,
+                "before_code": before[1] if before else None,
+                "limit": limit,
+            },
+        ).all()
+        return [
+            PublicPending(
+                r.public_code,
+                r.category_code,
+                r.name_es,
+                r.lat,
+                r.lon,
+                r.neighborhood,
+                r.updated_at,
+                None if r.d is None else float(r.d),
+            )
+            for r in rows
+        ]
+
+    def point_categories(self, point_ids: list[UUID]) -> dict[UUID, tuple[str, str]]:
+        """Categoría de cada punto = la de su primer reporte aceptado: (código, nombre)."""
+        rows = self._conn.execute(
+            text("""SELECT DISTINCT ON (r.critical_point_id) r.critical_point_id,
+                           r.category_code, c.name_es
+                    FROM reports.reports r
+                    JOIN reports.waste_categories c ON c.code = r.category_code
+                    WHERE r.critical_point_id = ANY(:ids)
+                    ORDER BY r.critical_point_id, r.submitted_at, r.id"""),
+            {"ids": point_ids},
+        ).all()
+        return {r.critical_point_id: (r.category_code, r.name_es) for r in rows}
+
+    def points_in_category(self, category: str) -> list[UUID]:
+        """Puntos cuya categoría (la de su primer reporte aceptado) es la dada."""
+        return list(
+            self._conn.execute(
+                text("""SELECT critical_point_id FROM (
+                          SELECT DISTINCT ON (critical_point_id) critical_point_id, category_code
+                          FROM reports.reports WHERE critical_point_id IS NOT NULL
+                          ORDER BY critical_point_id, submitted_at, id) first
+                        WHERE category_code = :c"""),
+                {"c": category},
+            ).scalars()
+        )

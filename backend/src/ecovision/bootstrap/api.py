@@ -12,6 +12,8 @@ from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.field_work import SqlFieldWorkGateway
 from ecovision.bootstrap.identity import SqlIdentityGateway
 from ecovision.bootstrap.moderation import SqlModerationGateway
+from ecovision.bootstrap.public_map import PublicMap
+from ecovision.bootstrap.public_map import build_router as public_map_router
 from ecovision.bootstrap.reports import SqlReportsGateway
 from ecovision.modules.geospatial.api.router import build_router as geospatial_router
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
@@ -140,6 +142,7 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
         settings.public_location_cell_m,
     )
     app.include_router(reports_router(reports))
+    app.include_router(public_map_router(PublicMap(db)))
     staff = session_dependency(identity)
     app.include_router(build_admin_router(SqlModerationGateway(db, storage), staff))
     field_work = SqlFieldWorkGateway(db, storage, settings.media_private_bucket)

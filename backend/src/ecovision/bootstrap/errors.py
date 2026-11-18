@@ -43,6 +43,7 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "INVALID_INTERVENTION": (422, "Revisa los datos de la intervención"),
     "MISSING_AFTER_PHOTO": (422, "Falta la foto de después"),
     "INVALID_VERIFICATION": (422, "La verificación no cumple los requisitos"),
+    "INVALID_MAP_QUERY": (422, "Revisa los filtros del mapa"),
 }
 
 
