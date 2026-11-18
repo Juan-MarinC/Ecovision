@@ -171,3 +171,35 @@ class PostgisTerritoryRepository:
         return [
             CoverageArea(r[0], TerritoryLevel(r[1]), r[2], (r[3], r[4], r[5], r[6])) for r in rows
         ]
+
+    def ancestor_ids(self, territory_id: UUID) -> list[UUID]:
+        """El territorio y todos sus ancestros (para `Principal.can`)."""
+        return list(
+            self._conn.execute(
+                text("""WITH RECURSIVE up(id, parent_id, depth) AS (
+                          SELECT id, parent_id, 0 FROM geo.territories WHERE id = :id
+                          UNION ALL
+                          SELECT t.id, t.parent_id, up.depth + 1
+                          FROM geo.territories t JOIN up ON t.id = up.parent_id
+                          WHERE up.depth < 10
+                        )
+                        SELECT id FROM up"""),
+                {"id": territory_id},
+            ).scalars()
+        )
+
+    def descendant_ids(self, root_ids: list[UUID]) -> list[UUID]:
+        """Los territorios dados y todos sus descendientes (alcance de un moderador)."""
+        return list(
+            self._conn.execute(
+                text("""WITH RECURSIVE down(id, depth) AS (
+                          SELECT id, 0 FROM geo.territories WHERE id = ANY(:roots)
+                          UNION ALL
+                          SELECT t.id, down.depth + 1
+                          FROM geo.territories t JOIN down ON t.parent_id = down.id
+                          WHERE down.depth < 10
+                        )
+                        SELECT DISTINCT id FROM down"""),
+                {"roots": root_ids},
+            ).scalars()
+        )

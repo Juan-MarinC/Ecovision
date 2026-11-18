@@ -6,7 +6,11 @@ from uuid import UUID
 
 from ecovision.modules.reports.application.ports import (
     CategoryCatalog,
+    CriticalPoints,
+    DecisionRecord,
     IdempotencyStore,
+    ModerationRepository,
+    ModerationView,
     NewReport,
     PhotoStore,
     PublicReportRecord,
@@ -17,21 +21,27 @@ from ecovision.modules.reports.domain.model import (
     MAX_PHOTOS,
     TERMINAL,
     CategoryInactive,
+    Decision,
     IdempotencyConflict,
     InvalidReport,
     InvalidReporterToken,
     LocationSource,
     OutOfCoverage,
+    PointMode,
+    RejectReason,
     ReportClosed,
     ReportNotFound,
     ReportStatus,
     SpecialSubtype,
+    decided_status,
     new_public_code,
     normalize_description,
     normalize_public_code,
     resolve_subtype,
+    validate_info_message,
 )
-from ecovision.shared.kernel import Clock, new_id
+from ecovision.shared.audit import AuditLog
+from ecovision.shared.kernel import Clock, VersionConflict, new_id
 
 IDEMPOTENCY_SCOPE = "submit-report"
 
@@ -178,3 +188,102 @@ class AddReporterPhoto:
             view.id, media_id, reopen=view.status is ReportStatus.NEEDS_INFO, now=now
         )
         return now
+
+
+# --- Moderación (RN-06, RN-07, RN-10, RN-11) --------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionCommand:
+    report_id: UUID
+    expected_version: int
+    decision: Decision
+    actor_id: UUID
+    point_mode: PointMode | None = None
+    point_id: UUID | None = None
+    duplicate_of: UUID | None = None
+    reason: RejectReason | None = None
+    message: str | None = None
+
+
+@dataclass
+class DecideReport:
+    """La autorización territorial la aplica el composition root antes de llamar aquí."""
+
+    reports: ModerationRepository
+    points: CriticalPoints
+    audit: AuditLog
+    clock: Clock
+
+    def execute(self, cmd: DecisionCommand) -> tuple[ReportStatus, int]:
+        view = self.reports.moderation_view(cmd.report_id)
+        if view is None:
+            raise ReportNotFound("No existe ese reporte")
+        if view.version != cmd.expected_version:
+            raise VersionConflict("Otro moderador cambió este reporte. Recarga y vuelve a intentar")
+        to_status = decided_status(view.status, cmd.decision)
+
+        point_id = duplicate_of = message = reason = None
+        match cmd.decision:
+            case Decision.ACCEPT:
+                point_id = self._point_for(view, cmd)
+            case Decision.REJECT:
+                if cmd.reason is None:
+                    raise InvalidReport("Indica el motivo del rechazo")
+                reason = cmd.reason.value
+            case Decision.MARK_DUPLICATE:
+                duplicate_of = self._duplicate_target(view, cmd.duplicate_of)
+            case Decision.REQUEST_INFO:
+                message = validate_info_message(cmd.message)
+
+        version = self.reports.apply_decision(
+            DecisionRecord(
+                report_id=view.id,
+                expected_version=view.version,
+                from_status=view.status,
+                to_status=to_status,
+                critical_point_id=point_id,
+                duplicate_of=duplicate_of,
+                info_message=message,
+                reason_code=reason,
+                actor_id=cmd.actor_id,
+                now=self.clock.now(),
+            )
+        )
+        self.audit.record(
+            action=f"REPORT_{cmd.decision.value}",
+            actor_type="STAFF",
+            actor_id=cmd.actor_id,
+            resource_type="report",
+            resource_id=view.id,
+            after={
+                "from": view.status.value,
+                "to": to_status.value,
+                "critical_point_id": str(point_id) if point_id else None,
+                "duplicate_of": str(duplicate_of) if duplicate_of else None,
+                "reason": reason,
+            },
+        )
+        return to_status, version
+
+    def _point_for(self, view: ModerationView, cmd: DecisionCommand) -> UUID:
+        mode = cmd.point_mode or PointMode.NEW
+        if mode is PointMode.NEW:
+            return self.points.open(view, cmd.actor_id)
+        if cmd.point_id is None:
+            raise InvalidReport("Indica el punto crítico")
+        if mode is PointMode.LINK:
+            self.points.link(cmd.point_id)
+        else:
+            self.points.reopen(cmd.point_id, cmd.actor_id)
+        return cmd.point_id
+
+    def _duplicate_target(self, view: ModerationView, target: UUID | None) -> UUID:
+        if target is None or target == view.id:
+            raise InvalidReport("Indica el reporte original (distinto de este)")
+        root = self.reports.duplicate_root(target)
+        if root is None or root[0] == view.id:
+            raise InvalidReport("El reporte original no existe")
+        if root[1] is ReportStatus.REJECTED:
+            raise InvalidReport("No se puede unir a un reporte rechazado")
+        return root[0]

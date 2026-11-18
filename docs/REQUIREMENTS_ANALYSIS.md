@@ -26,6 +26,7 @@ Convención: **[D]** = decisión propuesta en esta fase (requiere aprobación); 
 | **DP-9** | 2026-11-17 | Mapa base: extracto **Protomaps/PMTiles** del Valle de Aburrá autoalojado en producción; OpenFreeMap solo en desarrollo. | ADR-0014 → Aceptado. |
 | **DP-5** | 2026-11-17 | **Responsable del tratamiento: el promotor del proyecto, como persona natural** (opción A de PRIVACY_COMPLIANCE §2). | PRIVACY_COMPLIANCE §2 (implicaciones). La política, el aviso y los términos (T-1.15) deben redactarse y revisarse legalmente antes de tratar datos reales (puerta G4). |
 | **DP-6** | 2026-11-17 | **Aplazada.** El presupuesto de despliegue se decidirá cuando el proyecto funcione en local. La etapa 0 (local, coste cero, datos sintéticos) no requiere presupuesto. | ADR-0013 (historial); ROADMAP: la puerta G3 se divide en G3 (local) y G3b (despliegue remoto). |
+| **Q-4** | 2026-11-17 | **Durante el piloto solo se aceptan reportes en Tejelo** (barrio 0504, comuna 5). Fuera de esa zona, la portada y el paso 3 avisan con amabilidad. Ampliar a la comuna o a otros barrios se hace por configuración (`set-reporting`), sin cambios de código. | Cobertura activada y verificada de punta a punta tras el proxy (Tejelo acepta; Boyacá, barrio vecino, no). |
 | **DP-10** | 2026-11-17 | **Antibots aplazado** hasta después de la prueba con usuarios (T-3.10). Protecciones vigentes: límites por IP y dispositivo, idempotencia, moderación previa a la publicación y hash de imágenes. Se implementa si el piloto muestra spam automatizado. | TASKS T-3.3; ROADMAP F3. |
 | **G1** | 2026-11-17 | ADRs técnicos 0001, 0003, 0004, 0005, 0006, 0008, 0009 y 0010 **aceptados**. Con DP-8 decidido, la **puerta G1 queda superada**. | adr/README; ROADMAP. |
 | **G3** | 2026-11-17 | Primero se mantuvo bloqueada, incluido el desarrollo local. Tras DP-5 y el aplazamiento de DP-6, **queda resuelta para el desarrollo local** (etapa 0). El despliegue remoto pasa a la puerta G3b (requiere DP-6). | ROADMAP; TASKS. |
@@ -65,7 +66,7 @@ Convención: **[D]** = decisión propuesta en esta fase (requiere aprobación); 
 |---|---|---|---|
 | V1 | Regla de **"nivel de prioridad"** de la tabla administrativa. | No se puede implementar sin una regla de negocio. | **[Q-8]**. Hasta definirla, el campo será `priority` manual y nullable. La única regla ya derivada de Q-2: los residuos especiales van primero en la cola de moderación (RN-29). |
 | V2 | Regla para la **"ubicación pública aproximada"**: cuándo aplica y con cuánta precisión. | Privacidad, tanto de quien reporta como de viviendas. | **[H]** Siempre se publica una ubicación redondeada a una cuadrícula configurable. La ubicación exacta solo la ven los moderadores. **[Q-15]**. |
-| V3 | **Cobertura territorial del piloto.** No se dice si se aceptan reportes fuera de Tejelo. | Afecta la validación del envío y el mensaje al usuario. | Configurable por territorio (`reporting_enabled`). **[Q-4]**. |
+| V3 | **Cobertura territorial del piloto.** No se dice si se aceptan reportes fuera de Tejelo. | Afecta la validación del envío y el mensaje al usuario. | ✅ Resuelto (Q-4): solo Tejelo, configurable por territorio (`reporting_enabled`). |
 | V4 | **Cuentas ciudadanas.** Se mencionan "colaboradores comunitarios", pero no si necesitan registrarse. | Afecta Identity, antispam y seguimiento. | **[D]** El MVP no tiene cuentas ciudadanas. Las validaciones son anónimas, con huella de dispositivo y límites de frecuencia. **[Q-7]**. |
 | V5 | **Canales de notificación** (correo, SMS, WhatsApp, push). | Sin canal definido, el módulo no tiene casos de uso. | Fuera del MVP. **[Q-11]**. |
 | V6 | **Alcance del módulo Environmental.** Solo se define como "información y clasificación ambiental". | Riesgo de duplicar responsabilidades con Geospatial o Detection. | **[D]** Environmental = capas e indicadores ambientales externos (satélite, datos abiertos) por territorio. Fase 6. **[Q-12]**. |
@@ -109,7 +110,7 @@ Convención: **[D]** = decisión propuesta en esta fase (requiere aprobación); 
 
 | ID | Pregunta |
 |---|---|
-| **Q-4** | Durante el piloto, ¿se rechazan los reportes fuera de Tejelo o se aceptan en toda Medellín y solo se *promueve* Tejelo? |
+| ~~Q-4~~ | ✅ Decidido (§0.1): solo Tejelo. Durante el piloto, ¿se rechazan los reportes fuera de Tejelo o se aceptan en toda Medellín y solo se *promueve* Tejelo? |
 | **Q-7** | ¿El MVP tendrá cuentas ciudadanas opcionales o solo validaciones anónimas? |
 | **Q-8** | ¿Qué determina la **prioridad** de un reporte? ¿Es manual o calculada? ¿Con qué factores? |
 | **Q-9** | ¿Es válido el mecanismo de "solicitar información" mediante el código del reporte (C7)? |

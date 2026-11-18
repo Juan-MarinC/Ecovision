@@ -4,14 +4,22 @@ from uuid import UUID
 from sqlalchemy import Connection, text
 
 from ecovision.modules.reports.application.ports import (
+    AdminHistoryEntry,
+    AdminPhoto,
+    AdminReport,
+    AdminReportSummary,
     Category,
+    DecisionRecord,
     HistoryEntry,
     IdempotentResult,
+    ModerationView,
+    NearbyReport,
     NewReport,
     PublicReportRecord,
     ReporterView,
 )
-from ecovision.modules.reports.domain.model import ReportStatus
+from ecovision.modules.reports.domain.model import TERMINAL, ReportStatus
+from ecovision.shared.kernel import VersionConflict
 
 IDEMPOTENCY_TTL = timedelta(hours=24)  # [H] RN-05
 
@@ -200,16 +208,236 @@ class PostgresReportRepository:
         to_status: ReportStatus,
         now: datetime,
         actor_type: str = "REPORTER",
+        actor_id: UUID | None = None,
+        reason_code: str | None = None,
     ) -> None:
         self._conn.execute(
             text("""INSERT INTO reports.report_status_history
-                      (report_id, from_status, to_status, actor_type, occurred_at)
-                    VALUES (:r, :f, :t, :a, :now)"""),
+                      (report_id, from_status, to_status, actor_type, actor_id, reason_code,
+                       occurred_at)
+                    VALUES (:r, :f, :t, :a, :actor, :reason, :now)"""),
             {
                 "r": report_id,
                 "f": from_status.value if from_status else None,
                 "t": to_status.value,
                 "a": actor_type,
+                "actor": actor_id,
+                "reason": reason_code,
                 "now": now,
             },
         )
+
+    # --- Moderación ---------------------------------------------------------------------------
+
+    def moderation_view(self, report_id: UUID) -> ModerationView | None:
+        row = self._conn.execute(
+            text("""SELECT id, public_code, status, version, territory_id,
+                           ST_Y(location) AS lat, ST_X(location) AS lon,
+                           ST_Y(public_location) AS plat, ST_X(public_location) AS plon
+                    FROM reports.reports WHERE id = :id FOR UPDATE"""),
+            {"id": report_id},
+        ).one_or_none()
+        if row is None:
+            return None
+        return ModerationView(
+            row.id,
+            row.public_code,
+            ReportStatus(row.status),
+            row.version,
+            row.territory_id,
+            row.lat,
+            row.lon,
+            row.plat,
+            row.plon,
+        )
+
+    def duplicate_root(self, report_id: UUID) -> tuple[UUID, ReportStatus] | None:
+        row = self._conn.execute(
+            text("""WITH RECURSIVE chain(id, status, next_id, depth) AS (
+                      SELECT id, status, duplicate_of_id, 0 FROM reports.reports WHERE id = :id
+                      UNION ALL
+                      SELECT r.id, r.status, r.duplicate_of_id, c.depth + 1
+                      FROM reports.reports r JOIN chain c ON r.id = c.next_id
+                      WHERE c.depth < 50
+                    )
+                    SELECT id, status FROM chain WHERE next_id IS NULL"""),
+            {"id": report_id},
+        ).one_or_none()
+        return (row.id, ReportStatus(row.status)) if row else None
+
+    def apply_decision(self, d: DecisionRecord) -> int:
+        row = self._conn.execute(
+            text("""UPDATE reports.reports
+                    SET status = :to,
+                        critical_point_id = COALESCE(:cp, critical_point_id),
+                        duplicate_of_id = COALESCE(:dup, duplicate_of_id),
+                        info_request_message = CASE WHEN :to = 'NEEDS_INFO' THEN :msg
+                                                    ELSE info_request_message END,
+                        updated_at = :now, version = version + 1
+                    WHERE id = :id AND version = :version
+                    RETURNING version"""),
+            {
+                "to": d.to_status.value,
+                "cp": d.critical_point_id,
+                "dup": d.duplicate_of,
+                "msg": d.info_message,
+                "now": d.now,
+                "id": d.report_id,
+                "version": d.expected_version,
+            },
+        ).one_or_none()
+        if row is None:
+            raise VersionConflict("Otro moderador cambió este reporte. Recarga y vuelve a intentar")
+        self._history(
+            d.report_id,
+            d.from_status,
+            d.to_status,
+            d.now,
+            actor_type="STAFF",
+            actor_id=d.actor_id,
+            reason_code=d.reason_code,
+        )
+        return int(row.version)
+
+    def admin_list(
+        self,
+        statuses: list[ReportStatus],
+        territory_ids: list[UUID] | None,
+        before: tuple[datetime, UUID] | None,
+        limit: int,
+    ) -> list[AdminReportSummary]:
+        """Cola de moderación, recientes primero, paginada por keyset (submitted_at, id).
+        `territory_ids=None` = sin filtro territorial (administrador global)."""
+        rows = self._conn.execute(
+            text("""SELECT r.id, r.public_code, c.name_es, r.status, r.submitted_at,
+                           n.name AS neighborhood,
+                           (SELECT count(*) FROM reports.report_media m
+                             WHERE m.report_id = r.id) AS photos
+                    FROM reports.reports r
+                    JOIN reports.waste_categories c ON c.code = r.category_code
+                    JOIN geo.territories n ON n.id = r.territory_id
+                    WHERE r.status = ANY(:statuses)
+                      AND (CAST(:territories AS uuid[]) IS NULL
+                           OR r.territory_id = ANY(CAST(:territories AS uuid[])))
+                      AND (CAST(:before_at AS timestamptz) IS NULL
+                           OR (r.submitted_at, r.id) < (CAST(:before_at AS timestamptz),
+                                                         CAST(:before_id AS uuid)))
+                    ORDER BY r.submitted_at DESC, r.id DESC
+                    LIMIT :limit"""),
+            {
+                "statuses": [s.value for s in statuses],
+                "territories": territory_ids,
+                "before_at": before[0] if before else None,
+                "before_id": before[1] if before else None,
+                "limit": limit,
+            },
+        ).all()
+        return [
+            AdminReportSummary(
+                r.id,
+                r.public_code,
+                r.name_es,
+                ReportStatus(r.status),
+                r.submitted_at,
+                r.neighborhood,
+                r.photos,
+            )
+            for r in rows
+        ]
+
+    def admin_detail(self, report_id: UUID) -> AdminReport | None:
+        row = self._conn.execute(
+            text("""SELECT r.id, r.public_code, r.category_code, c.name_es, r.special_subtype,
+                           r.description, r.status, r.version, r.submitted_at, r.territory_id,
+                           n.name AS neighborhood, ST_Y(r.location) AS lat,
+                           ST_X(r.location) AS lon, r.location_source, r.location_accuracy_m,
+                           r.critical_point_id, d.public_code AS dup_code,
+                           r.info_request_message
+                    FROM reports.reports r
+                    JOIN reports.waste_categories c ON c.code = r.category_code
+                    JOIN geo.territories n ON n.id = r.territory_id
+                    LEFT JOIN reports.reports d ON d.id = r.duplicate_of_id
+                    WHERE r.id = :id"""),
+            {"id": report_id},
+        ).one_or_none()
+        if row is None:
+            return None
+        photos = self._conn.execute(
+            text("""SELECT o.id, o.bucket, o.object_key, o.mime_type, o.moderation_status
+                    FROM reports.report_media m JOIN media.media_objects o ON o.id = m.media_id
+                    WHERE m.report_id = :id ORDER BY m.added_at"""),
+            {"id": report_id},
+        ).all()
+        history = self._conn.execute(
+            text("""SELECT from_status, to_status, actor_type, reason_code, occurred_at
+                    FROM reports.report_status_history WHERE report_id = :id
+                    ORDER BY occurred_at, id"""),
+            {"id": report_id},
+        ).all()
+        return AdminReport(
+            id=row.id,
+            public_code=row.public_code,
+            category_code=row.category_code,
+            category_name=row.name_es,
+            special_subtype=row.special_subtype,
+            description=row.description,
+            status=ReportStatus(row.status),
+            version=row.version,
+            submitted_at=row.submitted_at,
+            territory_id=row.territory_id,
+            neighborhood=row.neighborhood,
+            lat=row.lat,
+            lon=row.lon,
+            location_source=row.location_source,
+            location_accuracy_m=row.location_accuracy_m,
+            critical_point_id=row.critical_point_id,
+            duplicate_of_code=row.dup_code,
+            info_request=row.info_request_message,
+            photos=tuple(
+                AdminPhoto(p.id, p.bucket, p.object_key, p.mime_type, p.moderation_status)
+                for p in photos
+            ),
+            history=tuple(
+                AdminHistoryEntry(
+                    ReportStatus(h.from_status) if h.from_status else None,
+                    ReportStatus(h.to_status),
+                    h.actor_type,
+                    h.reason_code,
+                    h.occurred_at,
+                )
+                for h in history
+            ),
+        )
+
+    def nearby_open(
+        self, lat: float, lon: float, radius_m: float, since: datetime, exclude: UUID
+    ) -> list[NearbyReport]:
+        """RN-09: candidatos a duplicado (no rechazados ni unidos, cercanos y recientes)."""
+        rows = self._conn.execute(
+            text("""SELECT id, public_code, status, submitted_at,
+                           ST_Distance(location::geography,
+                                       ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) AS d
+                    FROM reports.reports
+                    WHERE id <> :exclude AND submitted_at >= :since
+                      AND status <> ALL(:closed)
+                      AND ST_DWithin(location::geography,
+                                     ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :r)
+                    ORDER BY d LIMIT 10"""),
+            {
+                "lat": lat,
+                "lon": lon,
+                "r": radius_m,
+                "since": since,
+                "exclude": exclude,
+                "closed": [s.value for s in TERMINAL if s is not ReportStatus.ACCEPTED],
+            },
+        ).all()
+        return [
+            NearbyReport(r.id, r.public_code, ReportStatus(r.status), r.submitted_at, float(r.d))
+            for r in rows
+        ]
+
+    def territory_of(self, report_id: UUID) -> UUID | None:
+        return self._conn.execute(
+            text("SELECT territory_id FROM reports.reports WHERE id = :id"), {"id": report_id}
+        ).scalar_one_or_none()

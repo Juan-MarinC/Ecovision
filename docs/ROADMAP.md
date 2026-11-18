@@ -55,7 +55,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - CI en verde: lint, tipos, import-linter, tests unitarios y de integración contra PostGIS, migraciones sobre una base vacía.
 
 ## F3 — Portal ciudadano: reporte
-**Estado: 🟡 en curso desde el 2026-11-17.** Backend (T-3.1 a T-3.3) y PWA ciudadana (T-3.4 a T-3.9) hechos y verificados en local. También hechos: `GET /coverage`, proxy de producción (T-3.11) y E2E en CI. Antibots aplazado (DP-10). Pendiente: **prueba con al menos 5 usuarios reales (T-3.10)**, que requiere personas y no se puede automatizar.
+**Estado: 🟡 en curso desde el 2026-11-17.** Backend (T-3.1 a T-3.3) y PWA ciudadana (T-3.4 a T-3.9) hechos y verificados en local. También hechos: `GET /coverage`, proxy de producción (T-3.11) y E2E en CI. Antibots aplazado (DP-10). Cobertura del piloto decidida (Q-4: solo Tejelo) y activada. Pendiente: **prueba con al menos 5 usuarios reales (T-3.10)**, que requiere personas y no se puede automatizar.
 **Depende de:** F2. **Prioridad:** crítica.
 **Alcance:** `citizen-web` (PWA): inicio con las 3 acciones, flujo de 4 pasos con las 5 categorías, advertencia de seguridad para residuos especiales (RN-27, RN-28), pantalla informativa para animales muertos (RN-32), casilla opcional de consentimiento para la IA (RN-33), cámara/galería con alternativa, GPS con alternativa manual en el mapa, borrador en IndexedDB, compresión en el cliente, código del reporte (copiar y compartir), consulta por código, control de tamaño de texto. Backend: `POST /reports`, `GET /reports/{code}`, `POST /reports/{code}/photos`, categorías, cobertura, antiabuso e idempotencia.
 **Criterios de aceptación:**
@@ -66,7 +66,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - **Prueba con al menos 5 personas** de distinta experiencia digital, incluidos adultos mayores. Se mide el tiempo del recorrido (meta < 1 minuto, UX §11) y se documentan los hallazgos.
 
 ## F4 — Mapa, participación y moderación (cierre del MVP)
-**Depende de:** F3. **Prioridad:** crítica.
+**Depende de:** F3. **Prioridad:** crítica. **Estado:** en curso (backend de moderación y puntos críticos; ver T-4.1 y T-4.6).
 **Alcance:** mapa público (bbox, clustering, colores con icono y texto), vista de lista equivalente, fichas, "Ayudar a mi comunidad" y validaciones; `admin-web`: dashboard básico, tabla de reportes, verificación con candidatos a duplicado, moderación de fotos, módulo **monitoring** (puntos críticos y verificación de limpieza) e **interventions mínimo** ⚠️ (registrar, iniciar y completar con fotos antes/después); historial y auditoría visibles; TOTP para ADMIN.
 **Criterios de aceptación:**
 - Recorrido completo probado de punta a punta: reporte → aceptación → punto rojo → intervención → limpieza por verificar → verificación → verde → nuevo reporte → reapertura con reincidencia = 1.

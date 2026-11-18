@@ -64,6 +64,20 @@ def territory(app_engine: Engine) -> Iterator[str]:
         ):
             conn.execute(text(sql), {"ids": report_ids})
         conn.execute(text("DELETE FROM media.media_objects WHERE id = ANY(:m)"), {"m": media})
+        points = list(
+            conn.execute(
+                text("""SELECT p.id FROM monitoring.critical_points p
+                        JOIN geo.territories t ON t.id = p.territory_id
+                        JOIN geo.data_sources s ON s.id = t.source_id WHERE s.name = :n"""),
+                {"n": name},
+            ).scalars()
+        )
+        for sql in (
+            "DELETE FROM monitoring.critical_point_status_history"
+            " WHERE critical_point_id = ANY(:ids)",
+            "DELETE FROM monitoring.critical_points WHERE id = ANY(:ids)",
+        ):
+            conn.execute(text(sql), {"ids": points})
         conn.execute(
             text(
                 "DELETE FROM geo.territories WHERE source_id IN"

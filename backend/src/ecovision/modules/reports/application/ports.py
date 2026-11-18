@@ -119,3 +119,132 @@ class IdempotencyStore(Protocol):
     def save(
         self, scope: str, key: UUID, request_hash: bytes, report_id: UUID, now: datetime
     ) -> None: ...
+
+
+# --- Moderación -------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class ModerationView:
+    id: UUID
+    public_code: str
+    status: ReportStatus
+    version: int
+    territory_id: UUID
+    lat: float
+    lon: float
+    public_lat: float
+    public_lon: float
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionRecord:
+    report_id: UUID
+    expected_version: int
+    from_status: ReportStatus
+    to_status: ReportStatus
+    critical_point_id: UUID | None
+    duplicate_of: UUID | None
+    info_message: str | None
+    reason_code: str | None
+    actor_id: UUID
+    now: datetime
+
+
+class ModerationRepository(Protocol):
+    def moderation_view(self, report_id: UUID) -> ModerationView | None: ...
+
+    def duplicate_root(self, report_id: UUID) -> tuple[UUID, ReportStatus] | None:
+        """Sigue la cadena de duplicados hasta el reporte original (RN-07)."""
+        ...
+
+    def apply_decision(self, record: DecisionRecord) -> int:
+        """Devuelve la nueva versión; lanza VersionConflict si otro moderador se adelantó."""
+        ...
+
+
+class CriticalPoints(Protocol):
+    """Lo que la moderación necesita de monitoring (lo adapta el composition root)."""
+
+    def open(self, view: ModerationView, actor_id: UUID) -> UUID: ...
+
+    def link(self, point_id: UUID) -> None: ...
+
+    def reopen(self, point_id: UUID, actor_id: UUID) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class AdminReportSummary:
+    id: UUID
+    public_code: str
+    category_name: str
+    status: ReportStatus
+    submitted_at: datetime
+    neighborhood: str
+    photo_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class AdminPhoto:
+    media_id: UUID
+    bucket: str
+    object_key: str
+    mime_type: str
+    moderation_status: str
+
+
+@dataclass(frozen=True, slots=True)
+class AdminHistoryEntry:
+    from_status: ReportStatus | None
+    to_status: ReportStatus
+    actor_type: str
+    reason_code: str | None
+    at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class AdminReport:
+    id: UUID
+    public_code: str
+    category_code: str
+    category_name: str
+    special_subtype: str | None
+    description: str | None
+    status: ReportStatus
+    version: int
+    submitted_at: datetime
+    territory_id: UUID
+    neighborhood: str
+    lat: float
+    lon: float
+    location_source: str
+    location_accuracy_m: float | None
+    critical_point_id: UUID | None
+    duplicate_of_code: str | None
+    info_request: str | None
+    photos: tuple[AdminPhoto, ...]
+    history: tuple[AdminHistoryEntry, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class NearbyReport:
+    id: UUID
+    public_code: str
+    status: ReportStatus
+    submitted_at: datetime
+    distance_m: float
+
+
+@dataclass(frozen=True, slots=True)
+class NearbyPointView:
+    id: UUID
+    public_code: str
+    status: str
+    distance_m: float
+
+
+@dataclass(frozen=True, slots=True)
+class ModerationDetail:
+    report: AdminReport
+    nearby_reports: tuple[NearbyReport, ...]
+    nearby_points: tuple[NearbyPointView, ...]

@@ -6,7 +6,7 @@ import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 
-from ecovision.shared.kernel import DomainError, NotFoundError
+from ecovision.shared.kernel import DomainError, InvalidStatusTransition, NotFoundError
 
 MAX_PHOTOS = 3  # [H] fotos por reporte (la primera + adicionales del ciudadano)
 MAX_DESCRIPTION = 500  # RN-02
@@ -138,3 +138,64 @@ def resolve_subtype(category: str, subtype: SpecialSubtype | None) -> SpecialSub
     if subtype is not None:
         raise InvalidReport("El subtipo solo aplica a residuos peligrosos o especiales")
     return None
+
+
+# --- Moderación (DOMAIN_MODEL §3.1, RN-06, RN-07) -------------------------------------------
+
+
+class Decision(StrEnum):
+    REVIEW = "REVIEW"
+    ACCEPT = "ACCEPT"
+    REJECT = "REJECT"
+    MARK_DUPLICATE = "MARK_DUPLICATE"
+    REQUEST_INFO = "REQUEST_INFO"
+
+
+class RejectReason(StrEnum):
+    NOT_WASTE = "NOT_WASTE"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    INAPPROPRIATE = "INAPPROPRIATE"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+    SPAM = "SPAM"
+
+
+class PointMode(StrEnum):
+    """Cómo se vincula un reporte aceptado a un punto crítico (RN-10, RN-11)."""
+
+    NEW = "NEW"
+    LINK = "LINK"
+    REOPEN = "REOPEN"
+
+
+R, D = ReportStatus, Decision
+_DECISIONS: dict[tuple[ReportStatus, Decision], ReportStatus] = {
+    (R.RECEIVED, D.REVIEW): R.UNDER_REVIEW,
+    (R.RECEIVED, D.ACCEPT): R.ACCEPTED,
+    (R.UNDER_REVIEW, D.ACCEPT): R.ACCEPTED,
+    (R.RECEIVED, D.REJECT): R.REJECTED,
+    (R.UNDER_REVIEW, D.REJECT): R.REJECTED,
+    (R.NEEDS_INFO, D.REJECT): R.REJECTED,
+    (R.RECEIVED, D.MARK_DUPLICATE): R.DUPLICATE,
+    (R.UNDER_REVIEW, D.MARK_DUPLICATE): R.DUPLICATE,
+    (R.UNDER_REVIEW, D.REQUEST_INFO): R.NEEDS_INFO,
+}
+MAX_INFO_MESSAGE = 500
+DUPLICATE_RADIUS_M = 30.0  # [H] RN-09
+DUPLICATE_WINDOW_DAYS = 30  # [H] RN-09
+
+
+def decided_status(current: ReportStatus, decision: Decision) -> ReportStatus:
+    """Estado tras una decisión de moderación; cualquier otra combinación es inválida."""
+    try:
+        return _DECISIONS[current, decision]
+    except KeyError:
+        raise InvalidStatusTransition(
+            f"No se puede aplicar {decision.value} a un reporte en estado {current.value}"
+        ) from None
+
+
+def validate_info_message(message: str | None) -> str:
+    text = (message or "").strip()
+    if not 1 <= len(text) <= MAX_INFO_MESSAGE:
+        raise InvalidReport(f"El mensaje debe tener entre 1 y {MAX_INFO_MESSAGE} caracteres")
+    return text

@@ -36,6 +36,10 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "INVALID_REPORTER_TOKEN": (403, "No pudimos confirmar que este reporte es tuyo"),
     "REPORT_CLOSED": (409, "Este reporte ya fue revisado"),
     "IDEMPOTENCY_CONFLICT": (409, "Este envío ya se hizo con otros datos"),
+    "INVALID_TRANSITION": (409, "Esta acción no aplica al estado actual"),
+    "VERSION_CONFLICT": (412, "Alguien más cambió este elemento. Recarga y vuelve a intentar"),
+    "PRECONDITION_REQUIRED": (428, "Falta la versión del elemento (If-Match)"),
+    "INVALID_CURSOR": (422, "La paginación no es válida"),
 }
 
 

@@ -55,8 +55,8 @@ Estados: `Hecha` · `En curso` · `Pendiente` · `Bloqueada (motivo)`. Las tarea
 
 **F3 iniciada el 2026-11-17** (backend de reportes). Las filas sin estado están pendientes.
 
-| ID | Tarea | Depende |
-|---|---|---|
+| ID | Tarea | Depende | Estado |
+|---|---|---|---|
 | T-3.1 | Módulo reports: dominio (Report, PublicCode, estados, RN-01..09, RN-26..31) + tests | T-2.8 | **Hecha:** código público Crockford tolerante al dictado (O→0, I/L→1), descripción en texto plano con máximo 500, subtipo solo en especiales (`UNKNOWN` por defecto), proyección pública que nunca muestra un pendiente como confirmado (RN-31), máximo 3 fotos **[H]**. |
 | T-3.2 | Reports: casos de uso de envío, consulta y fotos del ciudadano + repositorio + tests de integración | T-3.1, T-2.7, T-2.12 | **Hecha:** migración 0006 (catálogo de 5 categorías, reportes, fotos, historial append-only, idempotencia). `SubmitReport`: idempotencia de 24 h; `reporter_token` derivado por HMAC de la clave, de modo que un reenvío recupera el mismo token y solo se guarda su hash; territorio asignado en el servidor; la cobertura se comprueba antes de guardar la foto; ubicación pública en celda de 50 m **[H]**. `GetPublicReport` y `AddReporterPhoto` (token, abierto, NEEDS_INFO → UNDER_REVIEW). Carrera de claves iguales resuelta reintentando. |
 | T-3.3 | Endpoints públicos: categorías, locate, reports | T-3.2 | **Hecha:** `GET /api/v1/categories`, `POST /api/v1/reports` (multipart, `Idempotency-Key`), `GET /api/v1/reports/{code}`, `POST /api/v1/reports/{code}/photos` (`X-Reporter-Token`). Límites: 10 por IP y 5 por dispositivo cada hora; 20 fotos por IP. Tope de 12 MB por Content-Length (413). Respuesta pública sin ubicación exacta, sin fotos sin moderar y sin hashes (tests). Verificado contra la API en contenedor: Tejelo → 422 `OUT_OF_COVERAGE` (cobertura pendiente de Q-4). `GET /api/v1/coverage` hecho (territorios activos con bbox; la portada avisa dónde se reciben reportes). Límite de 12 MB también en el proxy, incluidos los cuerpos sin Content-Length. Desafío antibots **aplazado por DP-10** hasta tener datos del piloto. |
@@ -71,14 +71,14 @@ Estados: `Hecha` · `En curso` · `Pendiente` · `Bloqueada (motivo)`. Las tarea
 
 ## F4 — Mapa, participación y moderación (MVP)
 
-| ID | Tarea | Depende |
-|---|---|---|
-| T-4.1 | Módulo monitoring: CriticalPoint, estados, reapertura, RN-10..14 + tests | T-3.1 |
+| ID | Tarea | Depende | Estado |
+|---|---|---|---|
+| T-4.1 | Módulo monitoring: CriticalPoint, estados, reapertura, RN-10..14 + tests | T-3.1 | En curso: migración 0007 (`monitoring.critical_points` con versión y CHECK de `resolved_at`; historial append-only; FK desde `reports.reports`). Máquina de estados única (`_TRANSITIONS`), reincidencia solo al reabrir (RN-11), vincular a un punto RESOLVED se rechaza (hay que reabrirlo), códigos `PC-` Crockford. Falta: verificación de limpieza (RN-12..14) y su tabla. |
 | T-4.2 | Módulo interventions (mínimo) + eventos hacia monitoring + tests | T-4.1 |
 | T-4.3 | Módulo validation (RN-15..17) + endpoints + tests | T-3.2, T-4.1 |
 | T-4.4 | Endpoints de mapa, lista y ficha con proyección pública de estados (RN-31) | T-4.1 |
 | T-4.5 | citizen-web: mapa, lista equivalente, ficha, "Ayudar a mi comunidad" | T-4.4, T-2.14 |
-| T-4.6 | Endpoints admin: moderación, cola priorizada por categoría especial (RN-29), puntos, verificación, intervenciones, auditoría | T-4.1..3 |
+| T-4.6 | Endpoints admin: moderación, cola priorizada por categoría especial (RN-29), puntos, verificación, intervenciones, auditoría | T-4.1..3 | En curso. Hecho: `GET /admin/reports` (cola por alcance territorial, keyset), `GET /admin/reports/{id}` (ETag, candidatos a duplicado a ≤30 m en 30 días **[H]** RN-09, puntos cercanos con propuesta LINK/REOPEN), foto privada servida solo por la API a personal autorizado, `POST …/review` y `POST …/decisions` (aceptar con punto nuevo/vincular/reabrir, rechazar con motivo, duplicado a la raíz de la cadena, pedir información). If-Match obligatorio (428), conflicto de versión 412, transición inválida 409. Aceptación y punto crítico en una sola transacción (orquesta bootstrap, sin EventBus). Auditoría `REPORT_<DECISIÓN>`. Falta: prioridad RN-29, moderación de fotos, puntos, verificación e intervenciones. |
 | T-4.7 | admin-web: login + TOTP, dashboard, tabla de reportes, verificación, moderación de fotos, intervenciones | T-4.6 |
 | T-4.8 | Analytics básico: vistas y dashboard (sin contar reportes pendientes como puntos críticos) | T-4.1 |
 | T-4.9 | E2E del ciclo de vida completo y tests de contrato de privacidad | T-4.5, T-4.7 |
