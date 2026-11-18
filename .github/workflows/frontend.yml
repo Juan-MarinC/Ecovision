@@ -84,7 +84,9 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:58080
         run: npx playwright test --reporter=line
-      - name: E2E del panel tras el proxy (CSP real)
+      # Incluye el ciclo de vida completo con ambas interfaces (T-4.9): siembra un territorio y un
+      # moderador sintéticos con e2e/seed.py dentro del contenedor de la API y los borra al final.
+      - name: E2E del panel y del ciclo de vida completo tras el proxy (CSP real)
         working-directory: frontend/admin-web
         env:
           E2E_BASE_URL: http://127.0.0.1:58080
