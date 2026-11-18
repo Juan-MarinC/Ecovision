@@ -150,3 +150,78 @@ export const decide = (id: string, version: number, d: Decision) =>
 
 export const moderatePhoto = (mediaId: string, decision: "APPROVE" | "REJECT") =>
   request<{ moderation_status: string }>(`/api/v1/admin/media/${mediaId}/moderation`, json("POST", { decision }));
+
+// --- Puntos críticos e intervenciones (API_DESIGN §3.4, §3.5) ------------------------------------
+
+export type PointStatus = "CONFIRMED" | "IN_INTERVENTION" | "CLEANUP_PENDING_VERIFICATION" | "RESOLVED";
+
+export type PointSummary = {
+  id: string;
+  public_code: string;
+  status: PointStatus;
+  recurrence_count: number;
+  neighborhood: string;
+  opened_at: string;
+  last_status_change_at: string;
+  cleanup_signals: number;
+};
+
+export const getPoints = (statuses: PointStatus[], cursor: string | null) => {
+  const q = new URLSearchParams();
+  statuses.forEach((s) => q.append("status", s));
+  if (cursor) q.set("cursor", cursor);
+  return request<{ items: PointSummary[]; next_cursor: string | null }>(`/api/v1/admin/critical-points?${q}`);
+};
+
+export type InterventionPhoto = { id: string; phase: "BEFORE" | "AFTER"; url: string; moderation_status: "PENDING" | "APPROVED" | "REJECTED" };
+
+export type Intervention = {
+  id: string;
+  status: "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  organization_id: string | null;
+  responsible_name: string | null;
+  planned_date: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  observations: string | null;
+  version: number;
+  photos: InterventionPhoto[];
+};
+
+export type PointDetail = {
+  id: string;
+  public_code: string;
+  status: PointStatus;
+  version: number;
+  recurrence_count: number;
+  neighborhood: string;
+  lat: number;
+  lon: number;
+  opened_at: string;
+  resolved_at: string | null;
+  reports: { id: string; public_code: string; submitted_at: string }[];
+  interventions: Intervention[];
+  verifications: { id: string; decision: "APPROVED" | "REJECTED"; intervention_id: string | null; evidence: string[]; notes: string | null; verified_at: string }[];
+  history: { from_status: PointStatus | null; to_status: PointStatus; actor_type: string; reason_code: string | null; at: string }[];
+};
+
+export const getPoint = (id: string) => request<PointDetail>(`/api/v1/admin/critical-points/${id}`);
+
+export const verifyCleanup = (
+  id: string,
+  version: number,
+  body: { decision: "APPROVED" | "REJECTED"; evidence_media_ids: string[]; intervention_id?: string; notes?: string },
+) => request<{ status: PointStatus; version: number }>(`/api/v1/admin/critical-points/${id}/cleanup-verification`, json("POST", body, version));
+
+export const createIntervention = (body: { critical_point_id: string; responsible_name: string; planned_date?: string; observations?: string }) =>
+  request<{ id: string; status: string }>("/api/v1/admin/interventions", json("POST", body));
+
+export const changeIntervention = (id: string, action: "start" | "complete" | "cancel", body: Record<string, string> = {}) =>
+  request<{ status: string; version: number }>(`/api/v1/admin/interventions/${id}/${action}`, json("POST", body));
+
+export function addInterventionPhoto(id: string, photo: Blob, phase: "BEFORE" | "AFTER") {
+  const form = new FormData();
+  form.set("photo", photo, "foto.jpg");
+  form.set("phase", phase);
+  return request<{ id: string; phase: string }>(`/api/v1/admin/interventions/${id}/media`, { method: "POST", body: form });
+}

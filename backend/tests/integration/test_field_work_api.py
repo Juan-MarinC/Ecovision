@@ -85,6 +85,7 @@ def test_critical_point_lifecycle_end_to_end(
     p = point(pid)
     assert (p["status"], p["version"]) == ("CLEANUP_PENDING_VERIFICATION", 3)
     evidence_url = p["interventions"][0]["photos"][1]["url"]  # type: ignore[index]
+    assert p["interventions"][0]["photos"][1]["moderation_status"] == "PENDING"  # type: ignore[index]
     assert mod.get(evidence_url).headers["content-type"] == "image/jpeg"
 
     # 4. Verificación (RN-12): If-Match obligatorio y solo fotos de después → verde.

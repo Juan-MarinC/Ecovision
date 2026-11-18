@@ -4,6 +4,8 @@ import { type Me, logout, me, setSessionLostHandler } from "./api";
 import "./index.css";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
+import { PointDetail } from "./pages/PointDetail";
+import { Points } from "./pages/Points";
 import { ReportDetail } from "./pages/ReportDetail";
 import { Reports } from "./pages/Reports";
 import { navigate, usePath } from "./router";
@@ -31,10 +33,13 @@ function App() {
     );
 
   const report = /^\/reportes\/([0-9a-f-]{36})$/.exec(path)?.[1];
+  const point = /^\/puntos\/([0-9a-f-]{36})$/.exec(path)?.[1];
   let page;
   if (path === "/") page = <Dashboard />;
   else if (path === "/reportes") page = <Reports />;
   else if (report) page = <ReportDetail key={report} id={report} />;
+  else if (path === "/puntos") page = <Points />;
+  else if (point) page = <PointDetail key={point} id={point} />;
   else page = <p>No encontramos esta página.</p>;
 
   return (
@@ -49,6 +54,7 @@ function App() {
             {[
               ["/", "Resumen"],
               ["/reportes", "Reportes"],
+              ["/puntos", "Puntos críticos"],
             ].map(([to, label]) => (
               <Link key={to} to={to} className={`text-white ${path === to ? "decoration-4" : "no-underline"}`}>
                 {label}

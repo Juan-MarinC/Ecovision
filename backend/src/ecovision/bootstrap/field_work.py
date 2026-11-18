@@ -134,7 +134,9 @@ class SqlFieldWorkGateway:
                     i.completed_at,
                     i.observations,
                     i.version,
-                    tuple(PointPhoto(p.media_id, p.phase.value) for p in i.photos),
+                    tuple(
+                        PointPhoto(p.media_id, p.phase.value, p.moderation_status) for p in i.photos
+                    ),
                 )
                 for i in interventions
             ),

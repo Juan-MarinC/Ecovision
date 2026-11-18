@@ -70,3 +70,38 @@ describe("verificación de un reporte", () => {
     expect(screen.getByRole("button", { name: "Aprobar y publicar" })).toBeEnabled();
   });
 });
+
+describe("punto crítico", () => {
+  const POINT = {
+    id: "01a1eccc-65a1-76a7-b0b7-bb1bf02b80c4", public_code: "PC-GFN4ADWZ", status: "CLEANUP_PENDING_VERIFICATION" as const,
+    version: 3, recurrence_count: 0, neighborhood: "Tejelo", lat: 6.305, lon: -75.569, opened_at: "2026-11-18T12:00:00Z",
+    resolved_at: null, reports: [{ id: "r1", public_code: "EV-7K3M9Q2A", submitted_at: "2026-11-18T12:00:00Z" }],
+    interventions: [{ id: "i1", status: "COMPLETED" as const, organization_id: null, responsible_name: "JAC", planned_date: null,
+      started_at: "2026-11-18T13:00:00Z", completed_at: "2026-11-18T14:00:00Z", observations: null, version: 3,
+      photos: [{ id: "after-1", phase: "AFTER" as const, url: "/x", moderation_status: "PENDING" as const }] }],
+    verifications: [], history: [],
+  };
+
+  it("aprueba la limpieza con las fotos de después como evidencia y la versión vista (RN-12)", async () => {
+    const { PointDetail } = await import("./pages/PointDetail");
+    const fetchMock = respond([POINT], [{ status: "RESOLVED", version: 4 }], [{ ...POINT, status: "RESOLVED", version: 4 }]);
+    render(<PointDetail id={POINT.id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Aprobar limpieza" }));
+    expect(await screen.findByText("Limpieza verificada: el lugar queda en verde.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe(`/api/v1/admin/critical-points/${POINT.id}/cleanup-verification`);
+    expect(new Headers(init?.headers).get("If-Match")).toBe('"3"');
+    expect(JSON.parse(String(init?.body))).toEqual({ decision: "APPROVED", evidence_media_ids: ["after-1"] });
+    expect(screen.queryByRole("button", { name: "Aprobar limpieza" })).not.toBeInTheDocument();
+  });
+
+  it("una limpieza programada se puede iniciar desde la ficha", async () => {
+    const { PointDetail } = await import("./pages/PointDetail");
+    const planned = { ...POINT, status: "CONFIRMED" as const, interventions: [{ ...POINT.interventions[0], status: "PLANNED" as const, photos: [] }] };
+    const fetchMock = respond([planned], [{ status: "IN_PROGRESS", version: 2 }], [planned]);
+    render(<PointDetail id={POINT.id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Iniciar limpieza" }));
+    expect(await screen.findByText(/Limpieza iniciada/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/admin/interventions/i1/start");
+  });
+});

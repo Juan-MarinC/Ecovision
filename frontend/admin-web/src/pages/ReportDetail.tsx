@@ -8,6 +8,7 @@ import {
   type ReportDetail as Detail,
   startReview,
 } from "../api";
+import { useActions } from "../actions";
 import { Alert, Button, DATE_TIME, Heading, Link, POINT_STATUS, REPORT_STATUS } from "../ui";
 
 const REJECT_REASONS: [string, string][] = [
@@ -33,32 +34,11 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
  * (If-Match) y queda en el historial y la auditoría. */
 export function ReportDetail({ id }: { id: string }) {
   const [r, setR] = useState<Detail | null>(null);
-  const [notice, setNotice] = useState<{ kind: "info" | "error" | "warning"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-
   const load = useCallback(() => getReport(id).then(setR).catch((e: ApiError) => setNotice({ kind: "error", text: e.message })), [id]);
+  const { busy, notice, setNotice, act } = useActions(load, "Otra persona cambió este reporte. Te mostramos la versión actual.");
   useEffect(() => {
     load();
   }, [load]);
-
-  // Primero se recarga y luego se avisa: el mensaje nunca convive con un estado desactualizado.
-  const act = async (fn: () => Promise<unknown>, done: string) => {
-    setBusy(true);
-    let next: { kind: "info" | "error" | "warning"; text: string };
-    try {
-      await fn();
-      next = { kind: "info", text: done };
-    } catch (e) {
-      const err = e as ApiError;
-      next = {
-        kind: err.code === "VERSION_CONFLICT" ? "warning" : "error",
-        text: err.code === "VERSION_CONFLICT" ? "Otra persona cambió este reporte. Te mostramos la versión actual." : err.message,
-      };
-    }
-    await load();
-    setNotice(next);
-    setBusy(false);
-  };
 
   if (!r) return notice ? <Alert>{notice.text}</Alert> : <p role="status">Cargando reporte…</p>;
 

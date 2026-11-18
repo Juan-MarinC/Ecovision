@@ -30,6 +30,7 @@ class InterventionPhoto:
     bucket: str
     object_key: str
     mime_type: str
+    moderation_status: str  # solo las APPROVED se publican (ADR-0011)
 
 
 @dataclass(frozen=True, slots=True)

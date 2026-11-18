@@ -67,6 +67,7 @@ class LinkedReport:
 class PointPhoto:
     media_id: UUID
     phase: str
+    moderation_status: str
 
 
 @dataclass(frozen=True, slots=True)

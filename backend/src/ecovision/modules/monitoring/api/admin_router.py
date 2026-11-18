@@ -94,6 +94,7 @@ class PhotoOut(BaseModel):
     id: UUID
     phase: str
     url: str
+    moderation_status: str
 
 
 class InterventionOut(BaseModel):
@@ -217,6 +218,7 @@ def build_admin_router(gateway: CriticalPointsGateway, auth: Callable[..., Any])
                             id=ph.media_id,
                             phase=ph.phase,
                             url=f"/api/v1/admin/interventions/{i.id}/photos/{ph.media_id}",
+                            moderation_status=ph.moderation_status,
                         )
                         for ph in i.photos
                     ],

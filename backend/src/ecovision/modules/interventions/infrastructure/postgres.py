@@ -203,7 +203,7 @@ class PostgresInterventionRepository:
     def _photos(self, ids: list[UUID]) -> list[tuple[UUID, InterventionPhoto]]:
         rows = self._conn.execute(
             text("""SELECT m.intervention_id, m.media_id, m.phase, o.bucket, o.object_key,
-                           o.mime_type
+                           o.mime_type, o.moderation_status
                     FROM interventions.intervention_media m
                     JOIN media.media_objects o ON o.id = m.media_id
                     WHERE m.intervention_id = ANY(:ids) ORDER BY m.added_at"""),
@@ -212,7 +212,14 @@ class PostgresInterventionRepository:
         return [
             (
                 r.intervention_id,
-                InterventionPhoto(r.media_id, Phase(r.phase), r.bucket, r.object_key, r.mime_type),
+                InterventionPhoto(
+                    r.media_id,
+                    Phase(r.phase),
+                    r.bucket,
+                    r.object_key,
+                    r.mime_type,
+                    r.moderation_status,
+                ),
             )
             for r in rows
         ]
