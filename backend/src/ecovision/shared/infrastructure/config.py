@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     s3_access_key: SecretStr
     s3_secret_key: SecretStr
     media_private_bucket: str = "media-private"
+    # Lectura pública anónima (infra/seaweedfs/entrypoint.sh): solo teselas del mapa base.
+    tiles_bucket: str = "tiles"
 
 
 @lru_cache

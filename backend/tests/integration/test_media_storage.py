@@ -3,7 +3,7 @@
 import io
 import urllib.request
 from collections.abc import Iterator
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from PIL import Image
@@ -78,3 +78,24 @@ def test_bucket_rejects_anonymous_reads(stored: tuple[UUID, str, str]) -> None:
         urllib.request.urlopen(plain, timeout=10)  # noqa: S310 - URL local de test
     assert exc.value.code == 403
     exc.value.close()
+
+
+def test_tiles_bucket_is_public_read_only_with_range_support(storage: S3Storage) -> None:
+    """ADR-0014: MapLibre lee el mapa base sin credenciales mediante peticiones range."""
+    s = get_settings()
+    storage.ensure_bucket(s.tiles_bucket)
+    key = f"test/{uuid4()}.bin"
+    storage.put(s.tiles_bucket, key, b"PMTiles\x03" + bytes(range(200)), "application/octet-stream")
+    url = f"{s.s3_endpoint_url}/{s.tiles_bucket}/{key}"
+    try:
+        request = urllib.request.Request(url, headers={"Range": "bytes=0-7"})  # noqa: S310
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - local
+            assert response.status == 206 and response.read() == b"PMTiles\x03"
+
+        put = urllib.request.Request(f"{url}.intruso", data=b"x", method="PUT")  # noqa: S310
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            urllib.request.urlopen(put, timeout=10)  # noqa: S310 - local
+        assert exc.value.code == 403  # el anónimo no puede escribir
+        exc.value.close()
+    finally:
+        storage.delete(s.tiles_bucket, key)

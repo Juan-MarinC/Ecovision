@@ -293,6 +293,8 @@ Imagen (URL prefirmada)
 
 Según ADR-0013: **etapa 0** local con Docker Compose (coste 0); **etapa 1** prueba remota en un plan gratuito sin cargos, **solo con datos sintéticos**; **etapa 2** piloto en un único VPS de precio fijo con el mismo `docker compose`, solo tras resolver el responsable del tratamiento (PRIVACY_COMPLIANCE §6) y aprobar el presupuesto. No se usan servicios propietarios en el núcleo, para que otras comunidades puedan replicar el despliegue.
 
+**IP real del cliente (límites por IP, T-2.12):** detrás del proxy, uvicorn debe arrancar con `--proxy-headers --forwarded-allow-ips=<IP del proxy>`. Así `request.client.host` es la IP del ciudadano y no la del proxy. Nunca se debe confiar en `X-Forwarded-For` de cualquier origen (`*`), porque el cliente podría falsificarlo. Si la IP no se conoce, el login limita por cuenta y nunca usa un contador común.
+
 ## 11. Escalabilidad prevista (sin implementarla ahora)
 
 | Señal | Respuesta |

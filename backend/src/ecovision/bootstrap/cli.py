@@ -4,11 +4,13 @@ python -m ecovision.bootstrap.cli import-medellin-territories
 python -m ecovision.bootstrap.cli set-reporting NEIGHBORHOOD 0504 --enable
 python -m ecovision.bootstrap.cli create-admin --email admin@example.org
 python -m ecovision.bootstrap.cli init-storage
+python -m ecovision.bootstrap.cli upload-basemap medellin.pmtiles
 """
 
 import argparse
 import getpass
 import sys
+from pathlib import Path
 
 from ecovision.modules.geospatial.application.use_cases import (
     ImportTerritories,
@@ -31,6 +33,9 @@ from ecovision.shared.infrastructure.db import make_engine
 from ecovision.shared.infrastructure.s3_storage import S3Storage
 from ecovision.shared.kernel import DomainError, SystemClock
 
+# Clave estable: el estilo del mapa en el frontend apunta siempre aquí (ADR-0014).
+BASEMAP_KEY = "basemap/basemap.pmtiles"
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ecovision")
@@ -41,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     reporting.add_argument("code")
     reporting.add_argument("--enable", action=argparse.BooleanOptionalAction, required=True)
     sub.add_parser("init-storage", help="Crea los buckets de almacenamiento si no existen")
+    basemap = sub.add_parser("upload-basemap", help="Sube un recorte PMTiles del mapa base")
+    basemap.add_argument("path", help="Archivo .pmtiles generado con `pmtiles extract`")
     admin = sub.add_parser("create-admin", help="Crea un administrador (pide la contraseña)")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name")
@@ -55,13 +62,23 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     settings = get_settings()
-    if args.command == "init-storage":
-        S3Storage(
+    if args.command in ("init-storage", "upload-basemap"):
+        storage = S3Storage(
             settings.s3_endpoint_url,
             settings.s3_access_key.get_secret_value(),
             settings.s3_secret_key.get_secret_value(),
-        ).ensure_bucket(settings.media_private_bucket)
-        print(f"Bucket listo: {settings.media_private_bucket}")
+        )
+        if args.command == "init-storage":
+            for bucket in (settings.media_private_bucket, settings.tiles_bucket):
+                storage.ensure_bucket(bucket)
+                print(f"Bucket listo: {bucket}")
+            return 0
+        content = Path(args.path).read_bytes()
+        if not content.startswith(b"PMTiles\x03"):
+            print("El archivo no es un PMTiles v3", file=sys.stderr)
+            return 2
+        storage.put(settings.tiles_bucket, BASEMAP_KEY, content, "application/vnd.pmtiles")
+        print(f"Mapa base subido: {settings.tiles_bucket}/{BASEMAP_KEY} ({len(content)} bytes)")
         return 0
 
     engine = make_engine(settings.database_url.get_secret_value())

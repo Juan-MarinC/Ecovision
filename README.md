@@ -32,12 +32,17 @@ Primer administrador (la contraseña se pide por teclado; nunca va como argument
 .venv/Scripts/python -m ecovision.bootstrap.cli create-admin --email tu-correo@ejemplo.org
 ```
 
-Bucket de fotos (una vez) y worker del outbox:
+Buckets (fotos privadas y teselas públicas), mapa base y worker del outbox:
 
 ```bash
 .venv/Scripts/python -m ecovision.bootstrap.cli init-storage
+# Recorte OSM con go-pmtiles (https://github.com/protomaps/go-pmtiles); Medellín ≈ 10 MB:
+#   pmtiles extract https://build.protomaps.com/AAAAMMDD.pmtiles medellin.pmtiles --bbox=-75.7193,6.1629,-75.4719,6.3749
+.venv/Scripts/python -m ecovision.bootstrap.cli upload-basemap medellin.pmtiles
 .venv/Scripts/python -m ecovision.bootstrap.worker
 ```
+
+El mapa base usa datos © OpenStreetMap contributors (ODbL): la atribución debe verse en el mapa.
 
 La base de datos usa el puerto 55432 para no chocar con un PostgreSQL local; se puede cambiar con `DB_HOST_PORT`. En Windows, usa `127.0.0.1` en las URL en lugar de `localhost`: así se evita una espera de unos 10 s por IPv6.
 

@@ -7,6 +7,8 @@
 |---|---|---|
 | 2026-11-17 | Propuesto | Resultado de la tarea T-1.6 (evaluación en EXTERNAL_SOURCES §5). |
 | 2026-11-17 | **Aceptado** | DP-9 aprobada por el responsable del proyecto. El tamaño del extracto sigue pendiente de medir (T-2.14). |
+| 2026-11-17 | Aceptado (medición) | Medición en seco con `pmtiles extract --dry-run`: para el municipio de Medellín, 683 teselas y **10 MB**. Confirma que el coste de almacenamiento y transferencia es despreciable. |
+| 2026-11-17 | Aceptado (spike T-2.14 validado) | Recorte real descargado (10,0 MB, MVT de zoom 0 a 15) y servido desde SeaweedFS (`tiles/basemap/basemap.pmtiles`). Lectura anónima limitada al bucket `tiles` mediante la identidad `anonymous` con `Read:tiles`. Range verificado (206), escritura anónima rechazada (403) y tesela real de Tejelo leída por HTTP. Pendiente para F4: fuentes, sprites y CORS. |
 
 ## Contexto
 MapLibre GL JS necesita una fuente de teselas. Requisitos: coste cero o muy bajo, sin claves ni límites que rompan el piloto, licencia clara, que las otras comunidades puedan replicarlo (ADR-0012) y que no envíe datos de navegación de los ciudadanos a terceros (PRIVACY_COMPLIANCE).

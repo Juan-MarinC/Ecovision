@@ -34,11 +34,14 @@ class SqlIdentityGateway:
     def login(
         self, email: str, password: str, ip: str | None, user_agent: str | None
     ) -> LoginResult:
-        ip_hash = pseudonymize(ip or "unknown", self.salt)
-        assert ip_hash is not None
+        ip_hash = pseudonymize(ip, self.salt)
+        # Sin IP conocida no se usa un contador compartido (un atacante bloquearía a todos):
+        # se limita por cuenta. Detrás de un proxy la IP real la fija uvicorn (--proxy-headers).
+        subject = ip_hash or pseudonymize(f"email:{email.strip().lower()}", self.salt)
+        assert subject is not None
         # Transacción propia: el intento cuenta aunque el login falle (API_DESIGN §5).
         with self.engine.begin() as conn:
-            enforce(SqlRateCounter(conn), LOGIN_PER_IP, ip_hash.hex(), self.clock.now())
+            enforce(SqlRateCounter(conn), LOGIN_PER_IP, subject.hex(), self.clock.now())
         with self.engine.connect() as conn:
             use_case = Login(
                 PostgresStaffUserRepository(conn),

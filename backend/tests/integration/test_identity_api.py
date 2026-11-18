@@ -186,3 +186,23 @@ def test_rate_counter_is_atomic_under_concurrency(app_engine: Engine) -> None:
         conn.execute(
             text("DELETE FROM shared.rate_limit_buckets WHERE bucket_key = :k"), {"k": key}
         )
+
+
+def test_unknown_ip_does_not_share_one_bucket_across_accounts(app_engine: Engine) -> None:
+    """Sin IP del cliente, un atacante no puede agotar un contador común y bloquear a todos:
+    el límite se aplica por cuenta."""
+    from ecovision.bootstrap.identity import SqlIdentityGateway
+    from ecovision.modules.identity.domain.model import InvalidCredentials
+    from ecovision.shared.anti_abuse import RateLimited
+
+    gateway = SqlIdentityGateway(app_engine, uuid4().bytes, Argon2Hasher())
+    for _ in range(12):  # muchas cuentas distintas sin IP: ninguna queda limitada
+        with pytest.raises(InvalidCredentials):
+            gateway.login(f"nadie-{uuid4()}@example.org", "x", None, None)
+
+    target = f"nadie-{uuid4()}@example.org"
+    for _ in range(10):
+        with pytest.raises(InvalidCredentials):
+            gateway.login(target, "x", None, None)
+    with pytest.raises(RateLimited):  # la misma cuenta sí se limita
+        gateway.login(target, "x", None, None)

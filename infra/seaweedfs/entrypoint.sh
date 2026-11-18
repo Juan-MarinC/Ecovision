@@ -5,10 +5,18 @@ set -eu
 : "${S3_ACCESS_KEY:?S3_ACCESS_KEY es obligatorio}"
 : "${S3_SECRET_KEY:?S3_SECRET_KEY es obligatorio}"
 
+# "anonymous" solo puede LEER el bucket público de teselas del mapa base (ADR-0014).
+# Las fotos (media-private) siguen exigiendo credenciales o URL prefirmada.
 cat > /tmp/s3.json <<EOF
-{"identities": [{"name": "ecovision",
-  "credentials": [{"accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}"}],
-  "actions": ["Admin", "Read", "List", "Tagging", "Write"]}]}
+{"identities": [
+  {"name": "ecovision",
+   "credentials": [{"accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}"}],
+   "actions": ["Admin", "Read", "List", "Tagging", "Write"]},
+  {"name": "anonymous", "actions": ["Read:tiles"]}
+]}
 EOF
 
-exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=1024
+# -volume.max: el valor por defecto (8) se agota con pocos buckets, porque cada bucket usa sus
+# propios volúmenes. Los volúmenes no se preasignan: el límite no reserva disco.
+exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json \
+  -master.volumeSizeLimitMB=1024 -volume.max=64

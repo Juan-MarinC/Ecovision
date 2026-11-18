@@ -1,0 +1,8 @@
+# Escaneo de secretos (T-2.13): reglas por defecto de gitleaks más excepciones revisadas a mano.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Marcadores de ejemplo, no son secretos"
+paths = ['''^\.env\.example$''']
+regexes = ['''cambia-esto-[a-z0-9-]+''']

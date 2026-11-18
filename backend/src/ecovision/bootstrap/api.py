@@ -51,10 +51,11 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
     salt = settings.hash_salt.get_secret_value().encode()
 
     def locate(lat: float, lon: float, ip: str | None) -> TerritoryPath:
-        with db.begin() as conn:
-            subject = pseudonymize(ip or "unknown", salt)
-            assert subject is not None
-            enforce(SqlRateCounter(conn), LOCATE_PER_IP, subject.hex(), SystemClock().now())
+        subject = pseudonymize(ip, salt)
+        # Sin IP conocida no se usa un contador compartido: bloquearía a todos los ciudadanos.
+        if subject is not None:
+            with db.begin() as conn:
+                enforce(SqlRateCounter(conn), LOCATE_PER_IP, subject.hex(), SystemClock().now())
         with db.connect() as conn:
             use_case = LocatePoint(
                 PostgisTerritoryRepository(conn), settings.territory_gap_tolerance_m
