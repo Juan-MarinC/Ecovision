@@ -23,8 +23,10 @@ class Settings(BaseSettings):
     s3_access_key: SecretStr
     s3_secret_key: SecretStr
     media_private_bucket: str = "media-private"
-    # Lectura pública anónima (infra/seaweedfs/entrypoint.sh): solo teselas del mapa base.
+    # Lectura pública anónima (infra/seaweedfs/entrypoint.sh): teselas del mapa base y versiones
+    # públicas de fotos aprobadas. El proxy los sirve en /<bucket>/… (solo GET y HEAD).
     tiles_bucket: str = "tiles"
+    media_public_bucket: str = "media-public"
     # [H] Tamaño de la celda para la ubicación pública aproximada (Q-15 pendiente).
     public_location_cell_m: float = 50.0
 

@@ -5,14 +5,15 @@ set -eu
 : "${S3_ACCESS_KEY:?S3_ACCESS_KEY es obligatorio}"
 : "${S3_SECRET_KEY:?S3_SECRET_KEY es obligatorio}"
 
-# "anonymous" solo puede LEER el bucket público de teselas del mapa base (ADR-0014).
-# Las fotos (media-private) siguen exigiendo credenciales o URL prefirmada.
+# "anonymous" solo puede LEER las teselas del mapa base (ADR-0014) y las versiones públicas de
+# fotos aprobadas (ADR-0011). Sin "List": las claves no se pueden enumerar. Los originales
+# (media-private) siguen exigiendo credenciales.
 cat > /tmp/s3.json <<EOF
 {"identities": [
   {"name": "ecovision",
    "credentials": [{"accessKey": "${S3_ACCESS_KEY}", "secretKey": "${S3_SECRET_KEY}"}],
    "actions": ["Admin", "Read", "List", "Tagging", "Write"]},
-  {"name": "anonymous", "actions": ["Read:tiles"]}
+  {"name": "anonymous", "actions": ["Read:tiles", "Read:media-public"]}
 ]}
 EOF
 

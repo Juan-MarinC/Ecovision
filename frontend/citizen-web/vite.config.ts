@@ -8,6 +8,7 @@ import { VitePWA } from "vite-plugin-pwa";
 const proxy = {
   "/api": "http://127.0.0.1:58000",
   "/tiles": "http://127.0.0.1:8333",
+  "/media-public": "http://127.0.0.1:8333",
 };
 
 export default defineConfig({
@@ -29,7 +30,7 @@ export default defineConfig({
       },
       workbox: {
         // Solo la "cáscara" de la app; la API y las teselas nunca se cachean aquí.
-        navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//, /^\/media-public\//],
         globPatterns: ["**/*.{js,css,html,svg}"],
         // El mapa (~1 MB) no se precachea: gastaría datos móviles de quien quizá nunca lo abra.
         globIgnores: ["**/LocationPicker-*"],

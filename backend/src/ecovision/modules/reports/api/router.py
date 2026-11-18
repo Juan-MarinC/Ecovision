@@ -38,7 +38,7 @@ class ReportsGateway(Protocol):
         ip: str | None,
     ) -> tuple[SubmitReportResult, PublicReportRecord]: ...
 
-    def public_report(self, code: str) -> PublicReportRecord: ...
+    def public_report(self, code: str, reporter_token: str | None = None) -> PublicReportRecord: ...
 
     def add_photo(
         self, code: str, reporter_token: str | None, photo: bytes, ip: str | None
@@ -113,7 +113,7 @@ def _public(record: PublicReportRecord) -> PublicReportOut:
         submitted_at=record.submitted_at,
         territory=TerritoryNamesOut(neighborhood=record.neighborhood, commune=record.commune),
         public_location=PointOut(lat=record.public_lat, lon=record.public_lon),
-        photos=[],  # solo fotos aprobadas por moderación (ADR-0011); la moderación llega en F4
+        photos=list(record.photo_urls),
         info_request=record.info_request,
         critical_point_code=record.point_code,
         merged_into=record.merged_into,
@@ -185,9 +185,12 @@ def build_router(gateway: ReportsGateway) -> APIRouter:
         )
 
     @router.get("/reports/{code}", response_model=PublicReportOut)
-    def public_report(code: str) -> PublicReportOut:
-        """Consulta pública por código, sin cuenta (UX §4, Pantalla 6)."""
-        return _public(gateway.public_report(code))
+    def public_report(
+        code: str, x_reporter_token: Annotated[str | None, Header(max_length=100)] = None
+    ) -> PublicReportOut:
+        """Consulta pública por código, sin cuenta (UX §4, Pantalla 6). Con el token de quien
+        reportó, incluye además el mensaje del moderador (`info_request`)."""
+        return _public(gateway.public_report(code, x_reporter_token))
 
     @router.post("/reports/{code}/photos", status_code=status.HTTP_201_CREATED)
     def add_photo(

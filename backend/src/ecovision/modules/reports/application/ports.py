@@ -85,6 +85,8 @@ class PublicReportRecord:
     # Un reporte aceptado muestra el estado de su lugar (§3.4); lo completa el composition root.
     point_code: str | None = None
     point_status: PublicStatus | None = None
+    report_id: UUID | None = None
+    photo_urls: tuple[str, ...] = ()  # solo aprobadas y solo si el reporte fue aceptado
 
 
 @dataclass(frozen=True, slots=True)

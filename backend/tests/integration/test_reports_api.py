@@ -87,6 +87,8 @@ def purge_territory_data(name: str) -> None:
                 interventions,
             ),
             ("DELETE FROM interventions.interventions WHERE id = ANY(:ids)", interventions),
+            # Primero las versiones públicas (parent_id), luego los originales.
+            ("DELETE FROM media.media_objects WHERE parent_id = ANY(:ids)", media),
             ("DELETE FROM media.media_objects WHERE id = ANY(:ids)", media),
             (
                 "DELETE FROM monitoring.critical_point_status_history"

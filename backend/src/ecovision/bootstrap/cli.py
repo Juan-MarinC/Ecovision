@@ -69,7 +69,11 @@ def main(argv: list[str] | None = None) -> int:
             settings.s3_secret_key.get_secret_value(),
         )
         if args.command == "init-storage":
-            for bucket in (settings.media_private_bucket, settings.tiles_bucket):
+            for bucket in (
+                settings.media_private_bucket,
+                settings.media_public_bucket,
+                settings.tiles_bucket,
+            ):
                 storage.ensure_bucket(bucket)
                 print(f"Bucket listo: {bucket}")
             return 0

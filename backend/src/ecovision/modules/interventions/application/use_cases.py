@@ -69,6 +69,15 @@ class NewIntervention:
     created_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class PublicIntervention:
+    status: InterventionStatus
+    started_at: datetime | None
+    completed_at: datetime | None
+    organization: str | None
+    photos: tuple[tuple[UUID, Phase], ...]
+
+
 class InterventionRepository(Protocol):
     def organization_active(self, organization_id: UUID) -> bool: ...
 

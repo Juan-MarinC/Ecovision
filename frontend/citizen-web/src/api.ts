@@ -69,7 +69,22 @@ export const getCoverage = () => request<CoverageArea[]>("/api/v1/coverage");
 export const locate = (lat: number, lon: number) =>
   request<Place>(`/api/v1/territories/locate?lat=${lat}&lon=${lon}`);
 
-export const getReport = (code: string) => request<PublicReport>(`/api/v1/reports/${encodeURIComponent(code)}`);
+/** Token guardado al enviar el reporte: con él, la consulta incluye el mensaje del moderador. */
+function reporterToken(code: string): string | null {
+  try {
+    return localStorage.getItem(`ev-token:${code.trim().toUpperCase()}`);
+  } catch {
+    return null;
+  }
+}
+
+export const getReport = (code: string) => {
+  const token = reporterToken(code);
+  return request<PublicReport>(
+    `/api/v1/reports/${encodeURIComponent(code)}`,
+    token ? { headers: { "X-Reporter-Token": token } } : undefined,
+  );
+};
 
 export type SubmitInput = {
   idempotencyKey: string;

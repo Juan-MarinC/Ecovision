@@ -39,12 +39,11 @@ def test_public_map_list_and_place(
     settings = get_settings().model_copy(update={"hash_salt": SecretStr(uuid4().hex)})
     citizen = TestClient(create_app(app_engine, settings))
     mod, csrf = staff_client(app_engine, moderators["commune"])
-    accepted, pending, rejected, merged = (
-        post_report(citizen, str(uuid4()), INSIDE_A, description="Lo dejó Rosa").json()[
-            "public_code"
-        ]
+    submitted = [
+        post_report(citizen, str(uuid4()), INSIDE_A, description="Lo dejó Rosa").json()
         for _ in range(4)
-    )
+    ]
+    accepted, pending, rejected, merged = (s["public_code"] for s in submitted)
     ids = {i["public_code"]: i["id"] for i in mod.get("/api/v1/admin/reports").json()["items"]}
 
     def decide(code: str, body: dict[str, object]) -> None:
@@ -94,6 +93,20 @@ def test_public_map_list_and_place(
         assert codes(on_map, "features") == expected
         assert codes(on_list, "items") & {pending, point_code} == expected
 
+    # El código del pendiente sale en el mapa: el mensaje del moderador solo lo ve quien reportó.
+    url = f"/api/v1/admin/reports/{ids[pending]}"
+    mod.post(f"{url}/review", headers={**csrf, "If-Match": '"1"'})
+    ask = {"decision": "REQUEST_INFO", "message": "Toma la foto más cerca"}
+    assert mod.post(f"{url}/decisions", json=ask, headers={**csrf, "If-Match": '"2"'}).is_success
+    assert citizen.get(f"/api/v1/reports/{pending}").json()["info_request"] is None
+    wrong = citizen.get(f"/api/v1/reports/{pending}", headers={"X-Reporter-Token": "x" * 43})
+    assert wrong.json()["info_request"] is None
+    mine = citizen.get(
+        f"/api/v1/reports/{pending}",
+        headers={"X-Reporter-Token": submitted[1]["reporter_token"]},
+    )
+    assert mine.json()["info_request"] == "Toma la foto más cerca"
+
     near = citizen.get("/api/v1/map/items", params={"near": "-59.95,-29.97"}).json()["items"]
     assert all(i["distance_m"] is not None for i in near if i["code"] in {pending, point_code})
     assert citizen.get("/api/v1/map/features", params={"bbox": "1,2"}).status_code == 422
@@ -108,7 +121,9 @@ def test_public_map_list_and_place(
     mod.post(f"/api/v1/admin/interventions/{iv['id']}/start", headers=csrf)
     assert citizen.get(f"/api/v1/reports/{accepted}").json()["status"]["label"] == "En limpieza"
     lookup_merged = citizen.get(f"/api/v1/reports/{merged}").json()
-    assert (lookup_merged["status"]["code"], lookup_merged["merged_into"]) == ("MERGED", accepted)
+    # Unido: se indica el lugar, nunca el código de seguimiento de otra persona.
+    assert (lookup_merged["status"]["code"], lookup_merged["merged_into"]) == ("MERGED", point_code)
+    assert accepted not in json.dumps(lookup_merged)
 
     place = citizen.get(f"/api/v1/critical-points/{point_code.lower()}")
     assert place.status_code == 200, place.text
@@ -121,6 +136,8 @@ def test_public_map_list_and_place(
             "started_at": body["interventions"][0]["started_at"],
             "completed_at": None,
             "organization": None,  # el responsable era una persona: no se publica su nombre
+            "photos_before": [],
+            "photos_after": [],
         }
     ]
     assert citizen.get("/api/v1/critical-points/PC-00000000").status_code == 404

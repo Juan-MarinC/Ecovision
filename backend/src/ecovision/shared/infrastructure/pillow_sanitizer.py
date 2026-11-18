@@ -91,3 +91,21 @@ class PillowSanitizer:
             sha256=hashlib.sha256(content).digest(),
             phash=_dhash(image),
         )
+
+    def public_derivative(self, content: bytes, max_side: int = 1280) -> SanitizedImage:
+        """[H] Versión pública: lado mayor de 1280 px, WebP y sin metadatos (ADR-0011). Parte del
+        original ya saneado, así que no repite las comprobaciones de entrada."""
+        with Image.open(io.BytesIO(content)) as opened:
+            image = opened.convert("RGB")
+        image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, format="WEBP", quality=80, method=4)
+        webp = out.getvalue()
+        return SanitizedImage(
+            content=webp,
+            mime_type="image/webp",
+            width=image.width,
+            height=image.height,
+            sha256=hashlib.sha256(webp).digest(),
+            phash=_dhash(image),
+        )

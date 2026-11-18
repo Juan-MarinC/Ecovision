@@ -28,15 +28,17 @@
 		reverse_proxy api:8000
 	}
 
-	# Teselas públicas: solo lectura y solo el bucket "tiles" (las fotos nunca pasan por aquí).
-	@tiles_read {
-		path /tiles/*
+	# Lectura pública: solo los buckets "tiles" (mapa base) y "media-public" (versiones de fotos
+	# aprobadas). Los originales de "media-private" nunca pasan por aquí.
+	@public_read {
+		path /tiles/* /media-public/*
 		method GET HEAD
 	}
-	handle @tiles_read {
+	handle @public_read {
 		reverse_proxy storage:8333
 	}
-	handle /tiles/* {
+	@public_write path /tiles/* /media-public/*
+	handle @public_write {
 		respond "Método no permitido" 405
 	}
 

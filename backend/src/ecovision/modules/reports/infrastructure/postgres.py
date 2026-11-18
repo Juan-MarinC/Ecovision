@@ -133,12 +133,14 @@ class PostgresReportRepository:
                            n.name AS neighborhood, cm.name AS commune,
                            ST_Y(r.public_location) AS lat, ST_X(r.public_location) AS lon,
                            r.info_request_message, r.critical_point_id,
-                           d.public_code AS merged_into
+                           dp.public_code AS merged_into
                     FROM reports.reports r
                     JOIN reports.waste_categories c ON c.code = r.category_code
                     JOIN geo.territories n ON n.id = r.territory_id
                     JOIN geo.territories cm ON cm.id = n.parent_id
                     LEFT JOIN reports.reports d ON d.id = r.duplicate_of_id
+                    -- Se publica el código del LUGAR, nunca el de seguimiento de otra persona.
+                    LEFT JOIN monitoring.critical_points dp ON dp.id = d.critical_point_id
                     WHERE r.public_code = :c"""),
             {"c": public_code},
         ).one_or_none()
@@ -162,6 +164,7 @@ class PostgresReportRepository:
             history=tuple(HistoryEntry(ReportStatus(h.to_status), h.occurred_at) for h in history),
             critical_point_id=row.critical_point_id,
             merged_into=row.merged_into,
+            report_id=row.id,
         )
 
     def reporter_view(self, public_code: str) -> ReporterView | None:
@@ -545,3 +548,20 @@ class PostgresReportRepository:
                 {"c": category},
             ).scalars()
         )
+
+    def photo_ids(self, report_ids: list[UUID]) -> list[UUID]:
+        """Fotos (originales) de los reportes dados, en orden de llegada."""
+        return list(
+            self._conn.execute(
+                text("""SELECT media_id FROM reports.report_media
+                        WHERE report_id = ANY(:ids) ORDER BY added_at, media_id"""),
+                {"ids": report_ids},
+            ).scalars()
+        )
+
+    def territory_of_media(self, media_id: UUID) -> UUID | None:
+        return self._conn.execute(
+            text("""SELECT r.territory_id FROM reports.report_media m
+                    JOIN reports.reports r ON r.id = m.report_id WHERE m.media_id = :m"""),
+            {"m": media_id},
+        ).scalar_one_or_none()

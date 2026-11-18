@@ -11,6 +11,8 @@ from sqlalchemy import Engine
 from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.field_work import SqlFieldWorkGateway
 from ecovision.bootstrap.identity import SqlIdentityGateway
+from ecovision.bootstrap.media import SqlMediaModerationGateway
+from ecovision.bootstrap.media import build_router as media_router
 from ecovision.bootstrap.moderation import SqlModerationGateway
 from ecovision.bootstrap.public_map import PublicMap
 from ecovision.bootstrap.public_map import build_router as public_map_router
@@ -140,12 +142,15 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
         settings.media_private_bucket,
         settings.territory_gap_tolerance_m,
         settings.public_location_cell_m,
+        settings.media_public_bucket,
     )
     app.include_router(reports_router(reports))
-    app.include_router(public_map_router(PublicMap(db)))
+    app.include_router(public_map_router(PublicMap(db, settings.media_public_bucket)))
     staff = session_dependency(identity)
     app.include_router(build_admin_router(SqlModerationGateway(db, storage), staff))
     field_work = SqlFieldWorkGateway(db, storage, settings.media_private_bucket)
     app.include_router(critical_points_admin_router(field_work, staff))
     app.include_router(interventions_admin_router(field_work, staff))
+    media = SqlMediaModerationGateway(db, storage, settings.media_public_bucket)
+    app.include_router(media_router(media, staff))
     return app

@@ -97,7 +97,7 @@ Errores: 413, 415, 422 (`OUT_OF_COVERAGE`, `INVALID_IMAGE`, `CATEGORY_INACTIVE`)
   "history": [{ "at": "…", "label": "Recibido" }, { "at": "…", "label": "Problema confirmado" }],
   "validation_summary": { "still_present": 3, "appears_clean": 0, "last_at": "…" } }
 ```
-`photos` solo contiene fotos aprobadas. Si el reporte es `DUPLICATE`, devuelve `merged_into` con el código destino. Responde 404 si no existe.
+`photos` solo contiene fotos aprobadas, y solo si el reporte fue aceptado (RN-31). Si el reporte es `DUPLICATE`, `merged_into` devuelve el código público del **lugar** al que se unió (nunca el código de seguimiento de otra persona, que funciona como identificador de quien reportó). `info_request` solo se devuelve con la cabecera `X-Reporter-Token` de quien reportó: el código de un pendiente es visible en el mapa. Responde 404 si no existe. *(Ajuste de seguridad del 2026-11-18.)*
 
 **`POST /api/v1/reports/{public_code}/photos`** · multipart · Cabecera `X-Reporter-Token`: quien reportó añade una foto (RN-08). Respuestas: 201 · 403 (token inválido) · 409 (estado terminal) · 413/415/429.
 

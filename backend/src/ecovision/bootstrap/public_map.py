@@ -14,6 +14,7 @@ from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import Engine
 
+from ecovision.bootstrap.media import public_urls
 from ecovision.modules.geospatial.infrastructure.postgis_repository import (
     PostgisTerritoryRepository,
 )
@@ -67,6 +68,7 @@ class MapItem:
 @dataclass
 class PublicMap:
     engine: Engine
+    public_bucket: str = "media-public"
     clock: Clock = SystemClock()
 
     def items(
@@ -210,6 +212,8 @@ class InterventionOut(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     organization: str | None
+    photos_before: list[str]
+    photos_after: list[str]
 
 
 class PlaceOut(BaseModel):
@@ -357,6 +361,16 @@ def build_router(public_map: PublicMap) -> APIRouter:
             linked = reports.linked_to_point(point.id)
             category = reports.point_categories([point.id]).get(point.id)
             interventions = PostgresInterventionRepository(conn).public_for_point(point.id)
+            bucket = public_map.public_bucket
+            # Solo las aprobadas por moderación (ADR-0011); public_urls descarta el resto.
+            report_photos = public_urls(conn, bucket, reports.photo_ids([r[0] for r in linked]))
+            phase_photos = [
+                {
+                    phase: public_urls(conn, bucket, [m for m, ph in i.photos if ph.value == phase])
+                    for phase in ("BEFORE", "AFTER")
+                }
+                for i in interventions
+            ]
         status = PUBLIC_STATUS[point.status]
         response.headers["Cache-Control"] = PUBLIC_CACHE
         return PlaceOut(
@@ -368,15 +382,17 @@ def build_router(public_map: PublicMap) -> APIRouter:
             first_reported_at=point.opened_at,
             reports_count=len(linked),
             recurrence_count=point.recurrence_count,
-            photos=[],  # solo fotos aprobadas por moderación (ADR-0011): llegan con T-4.6
+            photos=report_photos,
             interventions=[
                 InterventionOut(
-                    status=_INTERVENTION_LABEL[s.value],
-                    started_at=started,
-                    completed_at=completed,
-                    organization=org,
+                    status=_INTERVENTION_LABEL[i.status.value],
+                    started_at=i.started_at,
+                    completed_at=i.completed_at,
+                    organization=i.organization,
+                    photos_before=photos["BEFORE"],
+                    photos_after=photos["AFTER"],
                 )
-                for s, started, completed, org in interventions
+                for i, photos in zip(interventions, phase_photos, strict=True)
             ],
             history=[
                 HistoryOut(

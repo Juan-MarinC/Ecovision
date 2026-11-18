@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from ecovision.shared.media import SanitizedImage
+from ecovision.shared.media import MediaRecord, SanitizedImage
 
 
 class SqlMediaRepository:
@@ -33,3 +33,82 @@ class SqlMediaRepository:
                 "now": now,
             },
         )
+
+    # --- Moderación (ADR-0011) ---------------------------------------------------------------
+
+    def for_moderation(self, media_id: UUID) -> MediaRecord | None:
+        row = self._conn.execute(
+            text("""SELECT o.id, o.bucket, o.object_key, o.moderation_status,
+                           d.id AS d_id, d.bucket AS d_bucket, d.object_key AS d_key
+                    FROM media.media_objects o
+                    LEFT JOIN media.media_objects d
+                      ON d.parent_id = o.id AND d.kind = 'PUBLIC_DERIVATIVE'
+                     AND d.visibility = 'PUBLIC'
+                    WHERE o.id = :id AND o.kind = 'ORIGINAL_SANITIZED'
+                    FOR UPDATE OF o"""),
+            {"id": media_id},
+        ).one_or_none()
+        if row is None:
+            return None
+        derivative = (row.d_id, row.d_bucket, row.d_key) if row.d_id else None
+        return MediaRecord(row.id, row.bucket, row.object_key, row.moderation_status, derivative)
+
+    def set_moderation(self, media_id: UUID, status: str, actor_id: UUID, now: datetime) -> None:
+        self._conn.execute(
+            text("""UPDATE media.media_objects
+                    SET moderation_status = :s, moderated_by = :by, moderated_at = :now
+                    WHERE id = :id"""),
+            {"s": status, "by": actor_id, "now": now, "id": media_id},
+        )
+
+    def add_public_derivative(
+        self,
+        derivative_id: UUID,
+        parent_id: UUID,
+        bucket: str,
+        key: str,
+        image: SanitizedImage,
+        actor_id: UUID,
+        now: datetime,
+    ) -> None:
+        self._conn.execute(
+            text("""INSERT INTO media.media_objects
+                      (id, kind, parent_id, bucket, object_key, mime_type, size_bytes, width,
+                       height, sha256, phash, visibility, moderation_status, moderated_by,
+                       moderated_at, uploaded_at)
+                    VALUES (:id, 'PUBLIC_DERIVATIVE', :parent, :bucket, :key, :mime, :size, :w,
+                            :h, :sha, :phash, 'PUBLIC', 'APPROVED', :by, :now, :now)"""),
+            {
+                "id": derivative_id,
+                "parent": parent_id,
+                "bucket": bucket,
+                "key": key,
+                "mime": image.mime_type,
+                "size": len(image.content),
+                "w": image.width,
+                "h": image.height,
+                "sha": image.sha256,
+                "phash": image.phash,
+                "by": actor_id,
+                "now": now,
+            },
+        )
+
+    def withdraw_derivative(self, derivative_id: UUID, actor_id: UUID, now: datetime) -> None:
+        self._conn.execute(
+            text("""UPDATE media.media_objects
+                    SET visibility = 'PRIVATE', moderation_status = 'REJECTED',
+                        moderated_by = :by, moderated_at = :now
+                    WHERE id = :id"""),
+            {"by": actor_id, "now": now, "id": derivative_id},
+        )
+
+    def public_keys(self, parent_ids: list[UUID]) -> dict[UUID, str]:
+        """Clave pública de cada original aprobado (solo derivadas visibles)."""
+        rows = self._conn.execute(
+            text("""SELECT parent_id, object_key FROM media.media_objects
+                    WHERE parent_id = ANY(:ids) AND kind = 'PUBLIC_DERIVATIVE'
+                      AND visibility = 'PUBLIC' AND moderation_status = 'APPROVED'"""),
+            {"ids": parent_ids},
+        ).all()
+        return {r.parent_id: r.object_key for r in rows}

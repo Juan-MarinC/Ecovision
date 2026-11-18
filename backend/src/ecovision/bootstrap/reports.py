@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
+from ecovision.bootstrap.media import public_urls
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
 from ecovision.modules.geospatial.domain.model import (
     GeoPoint,
@@ -101,6 +102,7 @@ class SqlReportsGateway:
     bucket: str
     gap_tolerance_m: float
     public_cell_m: float
+    public_bucket: str = "media-public"
     clock: Clock = SystemClock()
 
     def _limit(self, rule: RateRule, subject: bytes | None) -> None:
@@ -167,17 +169,28 @@ class SqlReportsGateway:
             ).execute(cmd)
             return result, GetPublicReport(reports).execute(result.public_code)
 
-    def public_report(self, code: str) -> PublicReportRecord:
+    def public_report(self, code: str, reporter_token: str | None = None) -> PublicReportRecord:
         with self.engine.connect() as conn:
-            record = GetPublicReport(PostgresReportRepository(conn)).execute(code)
+            record = GetPublicReport(PostgresReportRepository(conn)).execute(code, reporter_token)
             if record.critical_point_id is None:
                 return record
             state = PostgresCriticalPointRepository(conn).public_state(record.critical_point_id)
+            # RN-31: un pendiente nunca muestra fotos; uno aceptado, solo las aprobadas.
+            photos = public_urls(
+                conn,
+                self.public_bucket,
+                PostgresReportRepository(conn).photo_ids([record.report_id])
+                if record.report_id
+                else [],
+            )
         if state is None:
             return record
         s = PUBLIC_STATUS[state[1]]  # un reporte aceptado muestra el estado de su lugar (§3.4)
         return replace(
-            record, point_code=state[0], point_status=PublicStatus(s.code, s.label, s.color)
+            record,
+            point_code=state[0],
+            point_status=PublicStatus(s.code, s.label, s.color),
+            photo_urls=tuple(photos),
         )
 
     def add_photo(

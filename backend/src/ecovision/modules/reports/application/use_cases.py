@@ -1,6 +1,6 @@
 import hashlib
 import hmac
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -155,11 +155,21 @@ class SubmitReport:
 class GetPublicReport:
     reports: ReportRepository
 
-    def execute(self, raw_code: str) -> PublicReportRecord:
-        record = self.reports.public_view(normalize_public_code(raw_code))
+    def execute(self, raw_code: str, reporter_token: str | None = None) -> PublicReportRecord:
+        code = normalize_public_code(raw_code)
+        record = self.reports.public_view(code)
         if record is None:
             raise ReportNotFound("No encontramos un reporte con ese código")
-        return record
+        if record.info_request is None:
+            return record
+        # El código sale en el mapa: el mensaje del moderador solo lo ve quien reportó (token).
+        view = self.reports.reporter_view(code)
+        owner = (
+            reporter_token is not None
+            and view is not None
+            and hmac.compare_digest(token_hash(reporter_token), view.reporter_token_hash)
+        )
+        return record if owner else replace(record, info_request=None)
 
 
 @dataclass

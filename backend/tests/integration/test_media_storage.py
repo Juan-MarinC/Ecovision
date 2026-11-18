@@ -99,3 +99,26 @@ def test_tiles_bucket_is_public_read_only_with_range_support(storage: S3Storage)
         exc.value.close()
     finally:
         storage.delete(s.tiles_bucket, key)
+
+
+def test_public_media_bucket_is_anonymous_read_only_and_not_listable(storage: S3Storage) -> None:
+    """ADR-0011: las versiones aprobadas se leen sin credenciales, pero no se enumeran ni se
+    escriben."""
+    s = get_settings()
+    storage.ensure_bucket(s.media_public_bucket)
+    key = f"test/{uuid4()}.webp"
+    storage.put(s.media_public_bucket, key, b"RIFF0000WEBP", "image/webp")
+    base = f"{s.s3_endpoint_url}/{s.media_public_bucket}"
+    try:
+        with urllib.request.urlopen(f"{base}/{key}", timeout=10) as response:  # noqa: S310
+            assert response.status == 200
+        for request in (
+            urllib.request.Request(f"{base}/", method="GET"),  # noqa: S310 - listado
+            urllib.request.Request(f"{base}/{key}.x", data=b"x", method="PUT"),  # noqa: S310
+        ):
+            with pytest.raises(urllib.error.HTTPError) as exc:
+                urllib.request.urlopen(request, timeout=10)  # noqa: S310 - local
+            assert exc.value.code == 403
+            exc.value.close()
+    finally:
+        storage.delete(s.media_public_bucket, key)
