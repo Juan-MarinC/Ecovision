@@ -1,0 +1,87 @@
+import { GeolocateControl, type GeoJSONSource, Map as MapLibre, NavigationControl } from "maplibre-gl";
+import { useEffect, useRef, useState } from "react";
+import { type ApiError, type Filters, getMapFeatures } from "../api";
+import { baseStyle, ensureMapSetup, START } from "../map";
+import { STATUS_COLORS } from "../status";
+import { navigate } from "../router";
+import { detailPath } from "./items";
+import { Alert } from "./ui";
+
+/** Mapa público (UX §4 Pantalla 3). Se carga aparte: quien solo usa la lista no lo descarga.
+ * Cada marcador abre su ficha; la lista es la alternativa accesible con teclado. */
+export default function PublicMap({ filters }: { filters: Filters }) {
+  const container = useRef<HTMLDivElement>(null);
+  const map = useRef<MapLibre | null>(null);
+  const filtersRef = useRef(filters);
+  const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+
+  const refresh = () => {
+    const m = map.current;
+    if (!m) return;
+    const b = m.getBounds();
+    getMapFeatures([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], filtersRef.current)
+      .then((fc) => {
+        (m.getSource("items") as GeoJSONSource | undefined)?.setData({
+          type: "FeatureCollection",
+          features: fc.features.map((f) => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: f.geometry.coordinates },
+            properties: { path: detailPath(f.properties), color: STATUS_COLORS[f.properties.status.color] ?? "#4b5563" },
+          })),
+        });
+        setNotice(fc.truncated ? { kind: "info", text: "Hay muchos lugares en esta zona. Acerca el mapa para verlos todos." } : null);
+      })
+      .catch((e: ApiError) => setNotice({ kind: "error", text: e.message }));
+  };
+
+  useEffect(() => {
+    ensureMapSetup();
+    const m = new MapLibre({ container: container.current as HTMLDivElement, style: baseStyle(), center: START, zoom: 15 });
+    m.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    // Solo pide la ubicación si la persona pulsa el botón del mapa (UX §9).
+    m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+    m.on("load", () => {
+      m.addSource("items", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      m.addLayer({
+        id: "items",
+        type: "circle",
+        source: "items",
+        paint: { "circle-radius": 9, "circle-color": ["get", "color"], "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
+      });
+      m.on("click", "items", (e) => {
+        const path = e.features?.[0]?.properties?.path;
+        if (typeof path === "string") navigate(path);
+      });
+      m.on("mouseenter", "items", () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", "items", () => (m.getCanvas().style.cursor = ""));
+      refresh();
+    });
+    let timer: ReturnType<typeof setTimeout>;
+    m.on("moveend", () => {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 300);
+    });
+    map.current = m;
+    return () => {
+      clearTimeout(timer);
+      m.remove();
+    };
+  }, []); // el mapa se crea una sola vez
+
+  useEffect(() => {
+    filtersRef.current = filters;
+    if (map.current?.isStyleLoaded()) refresh();
+  }, [filters]);
+
+  return (
+    <div className="space-y-3">
+      <div
+        ref={container}
+        role="region"
+        aria-label="Mapa de lugares reportados. Para recorrerlos con el teclado, usa la vista en lista."
+        className="h-96 w-full overflow-hidden rounded-xl border-2 border-gray-300"
+      />
+      {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
+    </div>
+  );
+}

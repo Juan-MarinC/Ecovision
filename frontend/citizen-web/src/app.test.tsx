@@ -65,3 +65,42 @@ describe("flujo de reporte", () => {
     expect(await screen.findByRole("link", { name: "¿Encontraste un animal muerto?" })).toHaveAttribute("href", "/animal");
   });
 });
+
+describe("participación ciudadana", () => {
+  it("resume los aportes de vecinos sin decir quién (UX §4 Pantalla 5)", async () => {
+    const { CommunitySummary } = await import("./components/community");
+    render(<CommunitySummary summary={{ still_present: 2, appears_clean: 1, last_at: null }} />);
+    expect(screen.getByText("2 vecinos confirmaron que sigue ahí.")).toBeInTheDocument();
+    expect(screen.getByText("1 vecino cree que ya lo limpiaron.")).toBeInTheDocument();
+  });
+
+  it("una confirmación envía el dispositivo y muestra el mensaje amable del servidor", async () => {
+    const { ValidationActions } = await import("./components/community");
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ code: "ALREADY_VALIDATED_RECENTLY", detail: "Ya nos contaste esto hoy." }), { status: 429 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ValidationActions kind="critical_point" code="PC-ABC" />);
+    fireEvent.click(screen.getByRole("button", { name: "Sí, todavía está ahí" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ya nos contaste esto hoy.");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/v1/critical-points/PC-ABC/validations");
+    const body = init?.body as FormData;
+    expect(body.get("kind")).toBe("STILL_PRESENT");
+    expect(body.get("device_id")).toBeTruthy();
+  });
+
+  it("la tarjeta de la lista lleva el estado en texto y enlaza a su ficha", async () => {
+    const { ItemCard } = await import("./components/items");
+    const item = {
+      kind: "critical_point" as const, code: "PC-ABC", status: { code: "CONFIRMED", label: "Problema confirmado", color: "red" },
+      category: { code: "ACCUMULATED_WASTE", name: "Basura acumulada" }, recurrence: 1, lat: 0, lon: 0,
+      neighborhood: "Tejelo", updated_at: "2026-11-18T12:00:00Z", distance_m: 120,
+    };
+    render(<ul><ItemCard item={item} /></ul>);
+    expect(screen.getByText("Problema confirmado")).toBeInTheDocument();
+    expect(screen.getByText("El problema volvió a aparecer")).toBeInTheDocument();
+    expect(screen.getByText(/a 120 m/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ver detalle: Basura acumulada en Tejelo/ })).toHaveAttribute("href", "/lugar/PC-ABC");
+  });
+});

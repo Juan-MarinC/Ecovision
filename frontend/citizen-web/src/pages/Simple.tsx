@@ -25,17 +25,6 @@ export function DeadAnimal() {
   );
 }
 
-export function Soon({ title }: { title: string }) {
-  return (
-    <div className="space-y-5">
-      <Heading>{title}</Heading>
-      <p className="text-lg">Estamos preparando esta sección. Muy pronto podrás usarla.</p>
-      <LinkButton to="/reportar" variant="primary">Reportar basura</LinkButton>
-      <LinkButton to="/">Volver al inicio</LinkButton>
-    </div>
-  );
-}
-
 export function NotFound() {
   return (
     <div className="space-y-5">

@@ -33,11 +33,11 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/tiles\//, /^\/media-public\//],
         globPatterns: ["**/*.{js,css,html,svg}"],
         // El mapa (~1 MB) no se precachea: gastaría datos móviles de quien quizá nunca lo abra.
-        globIgnores: ["**/LocationPicker-*"],
+        globIgnores: ["**/LocationPicker-*", "**/PublicMap-*", "**/map-*"],
       },
     }),
   ],
-  // MapLibre es grande pero va en un chunk aparte que solo se carga en el paso 3.
+  // MapLibre es grande pero va en un chunk aparte que solo se carga al abrir un mapa.
   build: { chunkSizeWarningLimit: 1200 },
   server: { port: 5173, strictPort: true, proxy },
   preview: { port: 4173, strictPort: true, proxy },

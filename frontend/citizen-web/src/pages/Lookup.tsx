@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, getReport, type PublicReport } from "../api";
+import { CommunitySummary, StatusBadge, ValidationActions } from "../components/community";
 import { Alert, Heading, LinkButton } from "../components/ui";
 
 const DATE = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short" });
@@ -33,7 +34,9 @@ export function Lookup({ code }: { code: string }) {
         <div>
           <dt className="font-semibold">Estado</dt>
           {/* El estado nunca depende solo del color (UX §2): siempre va con texto. */}
-          <dd className="font-bold">{report.status.label}</dd>
+          <dd>
+            <StatusBadge status={report.status} />
+          </dd>
         </div>
         <div>
           <dt className="font-semibold">Tipo de problema</dt>
@@ -46,7 +49,32 @@ export function Lookup({ code }: { code: string }) {
           </dd>
         </div>
       </dl>
+      {report.photos.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {report.photos.map((u, i) => (
+            <img key={u} src={u} alt={`Foto del reporte (${i + 1} de ${report.photos.length})`} className="w-full rounded-lg" />
+          ))}
+        </div>
+      )}
       {report.info_request && <Alert kind="warning">{report.info_request}</Alert>}
+      {report.critical_point_code && (
+        <LinkButton to={`/lugar/${report.critical_point_code}`}>Ver cómo va el lugar</LinkButton>
+      )}
+      {report.merged_into && (
+        <>
+          <Alert kind="info">Otro vecino ya había reportado este mismo lugar: unimos los reportes para seguirlo juntos.</Alert>
+          <LinkButton to={`/lugar/${report.merged_into}`}>Ver el lugar</LinkButton>
+        </>
+      )}
+      {report.status.code === "PENDING_VERIFICATION" && (
+        <>
+          <section aria-labelledby="confirmaciones" className="space-y-2">
+            <h2 id="confirmaciones" className="text-xl font-bold">Confirmaciones de vecinos</h2>
+            <CommunitySummary summary={report.validation_summary} />
+          </section>
+          <ValidationActions kind="report" code={report.public_code} />
+        </>
+      )}
       <section aria-labelledby="historial">
         <h2 id="historial" className="mb-2 text-xl font-bold">Historial</h2>
         <ol className="space-y-2 text-lg">
