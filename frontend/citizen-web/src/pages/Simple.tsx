@@ -20,7 +20,7 @@ export function DeadAnimal() {
       </p>
       <p className="text-lg">Si lleva collar o placa, quizá puedas avisar a su familia.</p>
       <p className="text-base text-muted">EcoVision no guarda fotos ni ubicaciones de estos casos.</p>
-      <LinkButton to="/">Volver al inicio</LinkButton>
+      <LinkButton to="/inicio">Volver al inicio</LinkButton>
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function NotFound() {
   return (
     <div className="space-y-5">
       <Heading>No encontramos esta página</Heading>
-      <LinkButton to="/">Volver al inicio</LinkButton>
+      <LinkButton to="/inicio">Volver al inicio</LinkButton>
     </div>
   );
 }

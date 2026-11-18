@@ -207,3 +207,6 @@ export function deviceId(): string {
   }
   return id;
 }
+
+export type Indicator = { code: string; label: string; value: number; definition: string };
+export const getSummary = () => request<{ indicators: Indicator[]; as_of: string }>("/api/v1/summary");

@@ -320,7 +320,7 @@ function Done({ result }: { result: SubmitResult }) {
         </Button>
       )}
       <LinkButton to={`/r/${result.public_code}`}>Ver cómo va mi reporte</LinkButton>
-      <LinkButton to="/" variant="ghost">Volver al inicio</LinkButton>
+      <LinkButton to="/inicio" variant="ghost">Volver al inicio</LinkButton>
     </section>
   );
 }

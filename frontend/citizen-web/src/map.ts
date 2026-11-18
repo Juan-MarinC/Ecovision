@@ -20,11 +20,14 @@ export function ensureMapSetup(): void {
   protocolReady = true;
 }
 
-/** Mapa base autoalojado (ADR-0014): PMTiles servido desde el mismo origen. Sin capas de texto
- * hasta autoalojar las fuentes; la atribución de OpenStreetMap siempre visible. */
+/** Mapa base autoalojado (ADR-0014): teselas PMTiles, fuentes y sprites servidos desde el mismo
+ * origen (sin Google ni terceros). La atribución de OpenStreetMap siempre visible. */
 export function baseStyle(): StyleSpecification {
   return {
     version: 8,
+    // Noto Sans (SIL OFL) e iconos de tangrams/icons (MIT): ver public/map-assets.
+    glyphs: `${location.origin}/map-assets/fonts/{fontstack}/{range}.pbf`,
+    sprite: `${location.origin}/map-assets/sprites/light`,
     sources: {
       protomaps: {
         type: "vector",
@@ -34,6 +37,7 @@ export function baseStyle(): StyleSpecification {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       },
     },
-    layers: layers("protomaps", namedFlavor("light"), { lang: "es" }).filter((l) => l.type !== "symbol"),
+    // Con lang "es" se muestran los nombres en español cuando OpenStreetMap los tiene.
+    layers: layers("protomaps", namedFlavor("light"), { lang: "es" }),
   };
 }

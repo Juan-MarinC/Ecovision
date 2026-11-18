@@ -22,7 +22,7 @@ export function Lookup({ code }: { code: string }) {
         <Heading>No encontramos ese reporte</Heading>
         <Alert>{error}</Alert>
         <p className="text-lg">Revisa que el código esté bien escrito, por ejemplo EV-7K3M9Q2A.</p>
-        <LinkButton to="/">Volver al inicio</LinkButton>
+        <LinkButton to="/inicio">Volver al inicio</LinkButton>
       </div>
     );
   if (!report) return <p role="status" className="text-lg">Buscando tu reporte…</p>;
@@ -85,7 +85,7 @@ export function Lookup({ code }: { code: string }) {
           ))}
         </ol>
       </section>
-      <LinkButton to="/">Volver al inicio</LinkButton>
+      <LinkButton to="/inicio">Volver al inicio</LinkButton>
     </div>
   );
 }

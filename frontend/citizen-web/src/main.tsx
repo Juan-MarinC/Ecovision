@@ -4,6 +4,7 @@ import { Layout } from "./components/ui";
 import "./index.css";
 import { Help } from "./pages/Help";
 import { Home } from "./pages/Home";
+import { Landing } from "./pages/Landing";
 import { Lookup } from "./pages/Lookup";
 import { MapPage } from "./pages/MapPage";
 import { PlacePage } from "./pages/PlacePage";
@@ -16,7 +17,8 @@ function App() {
   const code = /^\/r\/([^/]+)$/.exec(path)?.[1];
   const place = /^\/lugar\/([^/]+)$/.exec(path)?.[1];
   let page;
-  if (path === "/") page = <Home />;
+  if (path === "/") page = <Landing />;
+  else if (path === "/inicio") page = <Home />;
   else if (path === "/reportar") page = <ReportFlow />;
   else if (code) page = <Lookup code={decodeURIComponent(code)} />;
   else if (place) page = <PlacePage code={decodeURIComponent(place)} />;

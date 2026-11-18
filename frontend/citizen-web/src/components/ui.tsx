@@ -109,10 +109,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className="bg-brand-800 text-white">
         <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2">
           <a
-            href="/"
+            href="/inicio"
             onClick={(e) => {
               e.preventDefault();
-              navigate("/");
+              navigate("/inicio");
             }}
             className="flex min-h-12 items-center gap-2 text-xl font-bold"
           >

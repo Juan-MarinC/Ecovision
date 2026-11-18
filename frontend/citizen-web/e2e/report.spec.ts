@@ -44,7 +44,7 @@ test("reportar basura de punta a punta, accesible y resistente a cortes de red",
     });
   });
 
-  await page.goto("/");
+  await page.goto("/inicio");
   await expectAccessible(page);
   await page.getByRole("link", { name: "Reportar basura" }).click();
 
@@ -121,7 +121,7 @@ test("el mapa del paso 3 carga sin errores y pide teselas del mapa base propio",
 });
 
 test("el texto se puede agrandar y se recuerda", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/inicio");
   await page.getByRole("button", { name: /texto muy grande/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-text", "xl");
   await page.reload();

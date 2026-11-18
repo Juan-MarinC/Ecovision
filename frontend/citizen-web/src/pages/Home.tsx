@@ -61,6 +61,16 @@ export function Home() {
         </div>
       </form>
 
+      <a
+        href="/"
+        onClick={(e) => {
+          e.preventDefault();
+          navigate("/");
+        }}
+        className="inline-flex min-h-12 items-center text-lg font-semibold text-brand-800 underline underline-offset-4"
+      >
+        ¿Qué es EcoVision y cómo funciona?
+      </a>
       <p className="text-base text-muted">
         Publicar un reporte no garantiza que una entidad limpie el lugar: ayuda a que el problema se conozca y se le haga seguimiento.
       </p>

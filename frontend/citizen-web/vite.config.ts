@@ -22,7 +22,7 @@ export default defineConfig({
         short_name: "EcoVision",
         description: "Reporta basura en el espacio público y ayuda a recuperar tu barrio.",
         lang: "es-CO",
-        start_url: "/",
+        start_url: "/inicio",
         display: "standalone",
         background_color: "#ffffff",
         theme_color: "#14532d",
