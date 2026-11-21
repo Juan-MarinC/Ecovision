@@ -56,16 +56,16 @@ function App() {
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3">
         Ir al contenido
       </a>
-      <header className="bg-brand-800 text-white">
+      <header className="border-b border-brand-100 bg-white text-brand-800">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-6 px-4 py-2">
-          <span className="text-lg font-bold">EcoVision · Panel</span>
+          <span className="flex items-center gap-2 font-display text-xl"><img src="/admin/icon.svg" width="36" height="36" alt="" />EcoVision</span>
           <nav aria-label="Secciones" className="flex gap-4">
             {[
               ["/", "Resumen"],
               ["/reportes", "Reportes"],
               ["/puntos", "Puntos críticos"],
             ].map(([to, label]) => (
-              <Link key={to} to={to} className={`text-white ${path === to ? "decoration-4" : "no-underline"}`}>
+              <Link key={to} to={to} className={`inline-flex min-h-11 items-center ${path === to ? "decoration-4" : "no-underline"}`}>
                 {label}
               </Link>
             ))}

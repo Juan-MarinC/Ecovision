@@ -1,163 +1,172 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { getSummary, type Indicator } from "../api";
-import { StatusBadge } from "../components/community";
-import { Heading, LinkButton } from "../components/ui";
+import { Icon } from "../components/icons";
+import { LinkButton } from "../components/ui";
+import { ReportLookupForm } from "../components/ReportLookupForm";
+import { STATUS_COLORS } from "../status";
 
-/** Presentación pública (raíz del sitio): qué es EcoVision, cómo funciona y qué pasa con un
- * reporte. La app en sí empieza en /inicio, que es también donde abre la PWA instalada. */
+/** Presentación pública (raíz del sitio). Dirección visual vigente en docs/UX_UI_DESIGN.md §13.
+ * El barrio real es el protagonista; la app en sí empieza en /inicio. */
 
 const STEPS = [
-  { icon: "📷", title: "Toma una foto", text: "De la basura acumulada, los escombros o los muebles abandonados en la calle." },
-  { icon: "📍", title: "Marca el lugar", text: "Con tu ubicación o tocando el mapa. No necesitas crear una cuenta." },
-  { icon: "🔎", title: "Sigue el proceso", text: "Recibes un código para ver cómo avanza, desde la revisión hasta la limpieza." },
+  { title: "Toma una foto", text: "De la basura acumulada, los escombros o los muebles abandonados en la calle." },
+  { title: "Marca el lugar", text: "Con tu ubicación o tocando el mapa. No necesitas crear una cuenta." },
+  { title: "Sigue el proceso", text: "Con tu código ves cómo avanza, desde la revisión hasta la limpieza." },
 ];
 
 const JOURNEY = [
-  { status: { code: "PENDING_VERIFICATION", label: "Pendiente de verificación", color: "yellow" }, text: "Recibimos tu reporte. Un equipo revisa la foto y el lugar." },
-  { status: { code: "CONFIRMED", label: "Problema confirmado", color: "red" }, text: "El problema es real y queda en el mapa para que se atienda." },
-  { status: { code: "IN_CLEANUP", label: "En limpieza", color: "blue" }, text: "Una organización o grupo del barrio está limpiando el lugar." },
-  { status: { code: "RESOLVED", label: "Limpieza verificada", color: "green" }, text: "Comprobamos con fotos que el lugar quedó limpio." },
+  { label: "Pendiente de verificación", color: "yellow", text: "Recibimos tu reporte y un equipo revisa la foto y el lugar." },
+  { label: "Problema confirmado", color: "red", text: "El problema es real y queda en el mapa para que se atienda." },
+  { label: "En limpieza", color: "blue", text: "Una organización o un grupo del barrio está limpiando." },
+  { label: "Limpieza por verificar", color: "blue", text: "Se informó de la limpieza. El equipo revisa cómo quedó el lugar." },
+  { label: "Limpieza verificada", color: "green", text: "Comprobamos con fotos que el lugar quedó limpio." },
 ];
 
-// Lenguaje ciudadano (Q-1): "lugares", nunca "puntos críticos". Las definiciones técnicas
-// completas siguen en el panel del personal.
+// Lenguaje ciudadano (Q-1): "lugares", nunca "puntos críticos".
 const FIGURE_TEXT: Record<string, { label: string; definition: string }> = {
-  ACTIVE_CRITICAL_POINTS: { label: "Lugares con el problema activo", definition: "Confirmados y aún sin limpieza verificada." },
-  RECOVERED_PLACES: { label: "Lugares recuperados", definition: "Con la limpieza verificada en los últimos 30 días." },
-  REPORTS_LAST_7_DAYS: { label: "Reportes de la semana", definition: "Enviados por vecinos en los últimos 7 días." },
+  ACTIVE_CRITICAL_POINTS: { label: "lugares con el problema activo", definition: "Confirmados y aún sin limpieza verificada." },
+  RECOVERED_PLACES: { label: "lugares recuperados", definition: "Con la limpieza verificada en los últimos 30 días." },
+  REPORTS_LAST_7_DAYS: { label: "reportes esta semana", definition: "Enviados por vecinos en los últimos 7 días." },
 };
 
-function Section({ title, children, tone = "plain" }: { title: string; children: ReactNode; tone?: "plain" | "soft" }) {
+function Section({ id, title, children, className = "" }: { id: string; title: string; children: ReactNode; className?: string }) {
   return (
-    <section aria-label={title} className={tone === "soft" ? "-mx-4 space-y-4 bg-brand-50 px-4 py-8" : "space-y-4 py-2"}>
-      <h2 className="text-2xl font-bold text-brand-800">{title}</h2>
-      {children}
+    <section aria-labelledby={id} className={`service-section ${className}`}>
+      <div className="landing-frame">
+        <h2 id={id} className="max-w-xl text-2xl leading-tight text-brand-800">
+          {title}
+        </h2>
+        <div className="min-w-0">{children}</div>
+      </div>
     </section>
   );
 }
 
 export function Landing() {
   const [figures, setFigures] = useState<Indicator[] | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
+    title.current?.focus();
     getSummary()
       .then((s) => setFigures(s.indicators))
       .catch(() => setFigures(null));
   }, []);
 
   return (
-    <div className="space-y-10">
-      <header className="-mx-4 -mt-6 bg-gradient-to-b from-brand-800 to-brand-700 px-4 pb-10 pt-8 text-white">
-        <p className="inline-block rounded-full bg-white/15 px-3 py-1 text-base font-semibold">
-          Piloto en el barrio Tejelo · Comuna 5, Castilla · Medellín
-        </p>
-        <div className="mt-5 [&_h1]:text-white">
-          <Heading>Recuperemos nuestras calles, entre todos</Heading>
+    <div>
+      <header className="service-intro landing-frame">
+        <div>
+          <p className="service-territory"><Icon name="pin" className="size-4" /> Medellín <span aria-hidden="true">/</span> Comuna 5</p>
+          <h1 ref={title} tabIndex={-1} className="service-title">Reportes de basura en Tejelo</h1>
+          <p className="service-description">Avisa dónde hay residuos en la calle y consulta qué ha pasado con el lugar.</p>
         </div>
-        <p className="text-lg leading-relaxed text-brand-50">
-          EcoVision es una plataforma ciudadana para avisar dónde hay basura en el espacio público, ver cómo se atiende cada
-          caso y ayudar a que los lugares recuperados sigan limpios.
-        </p>
-        <div className="mt-6 space-y-3">
-          <LinkButton to="/inicio" variant="secondary">
-            Entrar a EcoVision
-          </LinkButton>
-          <a
-            href="#como-funciona"
-            className="flex min-h-12 items-center justify-center rounded-xl px-5 py-3 text-lg font-semibold text-white underline underline-offset-4"
-          >
-            Cómo funciona
-          </a>
-        </div>
+        <nav aria-label="Servicios del barrio" className="service-shortcuts">
+          <LinkButton to="/reportar" variant="primary"><Icon name="camera" />Reportar basura</LinkButton>
+          <LinkButton to="/mapa" variant="secondary"><Icon name="map" />Ver el mapa del barrio</LinkButton>
+          <a href="#consulta" className="service-shortcut"><Icon name="search" />Consultar mi reporte</a>
+        </nav>
       </header>
 
-      <Section title="Cómo funciona">
-        <ol id="como-funciona" className="space-y-3">
+      <div className="bg-brand-50">
+        <div className="landing-frame service-band">
+          <div id="consulta" className="service-lookup"><ReportLookupForm /></div>
+          <figure className="district-photo">
+            <img src="/photos/castilla-calle-960.webp"
+              srcSet="/photos/castilla-calle-960.webp 960w, /photos/castilla-calle-1280.webp 1280w"
+              sizes="(min-width: 900px) 43vw, 100vw" alt="Calle de Castilla con vista hacia las laderas de Medellín" />
+            <figcaption><span>Castilla, Medellín</span>
+              <a href="https://commons.wikimedia.org/wiki/File:CASTILLA,_MEDELLIN_-_panoramio.jpg">Foto de José David Román Ramírez</a>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <Section id="como-funciona" title="Cómo reportar en Tejelo">
+        <ol className="service-steps">
           {STEPS.map((s, i) => (
-            <li key={s.title} className="flex gap-4 rounded-xl border-2 border-gray-200 p-4">
-              <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-100 text-2xl">
-                {s.icon}
-              </span>
-              <div>
-                <p className="text-lg font-bold">
-                  {i + 1}. {s.title}
-                </p>
-                <p className="text-lg text-muted">{s.text}</p>
-              </div>
+            <li key={s.title}>
+              <span aria-hidden="true" className="step-number">{i + 1}</span>
+              <div><h3>{s.title}</h3><p>{s.text}</p></div>
             </li>
           ))}
         </ol>
-        <p className="text-lg">Todo el recorrido toma menos de un minuto.</p>
       </Section>
 
-      <Section title="Qué pasa con tu reporte" tone="soft">
-        <p className="text-lg">Cada lugar tiene un estado con color y nombre, para que cualquiera sepa en qué va:</p>
-        <ol className="space-y-4">
-          {JOURNEY.map((j) => (
-            <li key={j.status.code} className="rounded-xl bg-white p-4 shadow-sm">
-              <StatusBadge status={j.status} />
-              <p className="mt-1 text-lg text-muted">{j.text}</p>
+      <Section id="que-pasa" title="Qué pasa después de reportar">
+        <ol className="status-register">
+          {JOURNEY.map((state) => (
+            <li key={state.label}>
+              <h3><span aria-hidden="true" style={{ backgroundColor: STATUS_COLORS[state.color] }} />{state.label}</h3>
+              <p>{state.text}</p>
             </li>
           ))}
         </ol>
-        <p className="text-lg">
-          Los vecinos también pueden confirmar si un problema sigue ahí o si ya lo limpiaron. Si la basura vuelve, el lugar se
+        <p className="mt-6 max-w-2xl text-lg">
+          Los vecinos también pueden confirmar si el problema sigue ahí o si ya lo limpiaron. Si la basura vuelve, el lugar se
           reabre y queda registrado.
         </p>
       </Section>
 
       {/* Solo cuando hay algo que contar: unas cifras en cero no informan y desaniman. */}
       {figures && figures.some((f) => f.value > 0) && (
-        <Section title="Hasta hoy">
-          <ul className="grid gap-3 sm:grid-cols-3">
+        <Section id="cifras" title="Lo que llevamos en el barrio" className="bg-white">
+          <dl className="grid gap-6 min-[1100px]:grid-cols-3">
             {figures.map((f) => (
-              <li key={f.code} className="rounded-xl border-2 border-gray-200 p-4">
-                <p className="text-4xl font-bold text-brand-800">{f.value}</p>
-                <p className="text-lg font-semibold">{FIGURE_TEXT[f.code]?.label ?? f.label}</p>
-                <p className="text-base text-muted">{FIGURE_TEXT[f.code]?.definition ?? f.definition}</p>
-              </li>
+              <div key={f.code} className="border-l-4 border-brand-600 pl-4">
+                <dt className="text-lg font-semibold">{FIGURE_TEXT[f.code]?.label ?? f.label}</dt>
+                <dd className="order-first font-display text-5xl font-bold tracking-tight text-brand-800">{f.value}</dd>
+                <dd className="text-base text-muted">{FIGURE_TEXT[f.code]?.definition ?? f.definition}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
         </Section>
       )}
 
-      <Section title="Tu privacidad importa">
-        <ul className="space-y-3 text-lg">
-          <li>
-            <strong>Sin cuenta ni datos personales.</strong> Para reportar no te pedimos nombre, correo ni teléfono.
-          </li>
-          <li>
-            <strong>Ubicación aproximada.</strong> En el mapa público los lugares aparecen con una ubicación aproximada para
-            proteger a los vecinos y sus viviendas.
-          </li>
-          <li>
-            <strong>Fotos revisadas.</strong> Ninguna foto se publica sin que una persona la revise antes; quitamos los datos
-            ocultos que traen las fotos, como la ubicación del teléfono.
-          </li>
+      <Section id="privacidad" title="Cómo cuidamos tus datos" className="bg-brand-50">
+        <ul className="grid gap-6 min-[1100px]:grid-cols-3">
+          {[
+            ["shield", "Sin cuenta", "Para reportar no te pedimos nombre, correo ni teléfono."],
+            ["pin", "Ubicación aproximada", "En el mapa público los lugares aparecen de forma aproximada, para proteger a los vecinos."],
+            ["camera", "Fotos revisadas", "Una persona revisa cada foto antes de publicarla. También quitamos los datos de ubicación del archivo."],
+          ].map(([icon, title, text]) => (
+            <li key={title}>
+              <Icon name={icon} className="h-8 w-8 text-brand-700" />
+              <h3 className="mt-3 text-xl font-bold">{title}</h3>
+              <p className="mt-1 text-lg text-muted">{text}</p>
+            </li>
+          ))}
         </ul>
       </Section>
 
-      <Section title="Antes de empezar" tone="soft">
-        <ul className="space-y-3 text-lg">
-          <li>
-            <strong>No es una línea de emergencias.</strong> Si hay peligro inmediato, llama a la línea <strong>123</strong>.
-          </li>
-          <li>
-            <strong>Reportar no garantiza la limpieza</strong>, pero ayuda a que el problema se conozca, se priorice y se le haga
-            seguimiento.
-          </li>
-        </ul>
+      <Section id="antes" title="Antes de empezar">
+        <div className="grid gap-6 sm:grid-cols-2">
+          <p className="flex gap-3 text-lg">
+            <Icon name="phone" className="mt-0.5 h-7 w-7 text-brand-700" />
+            <span>
+              <strong>No es una línea de emergencias.</strong> Si hay peligro inmediato, llama a la línea <strong>123</strong>.
+            </span>
+          </p>
+          <p className="flex gap-3 text-lg">
+            <Icon name="check" className="mt-0.5 h-7 w-7 text-brand-700" />
+            <span>
+              <strong>Reportar no garantiza la limpieza</strong>, pero ayuda a que el problema se conozca, se priorice y se le haga
+              seguimiento.
+            </span>
+          </p>
+        </div>
+        <div className="mt-10 grid gap-3 sm:max-w-md">
+          <LinkButton to="/inicio" variant="primary">
+            Entrar a EcoVision
+          </LinkButton>
+        </div>
       </Section>
 
-      <div className="space-y-3">
-        <LinkButton to="/inicio" variant="primary">
-          Entrar a EcoVision
-        </LinkButton>
-        <LinkButton to="/reportar">Reportar basura ahora</LinkButton>
-      </div>
-
-      <footer className="border-t-2 border-gray-200 pt-6 text-base text-muted">
-        <p>EcoVision Medellín es un proyecto ciudadano de código abierto (licencia Apache-2.0).</p>
-        <p>Mapa: © colaboradores de OpenStreetMap.</p>
+      <footer className="border-t border-brand-100 py-8 text-sm text-muted">
+        <div className="landing-frame space-y-1">
+          <p>EcoVision Medellín es un proyecto ciudadano de código abierto (licencia Apache-2.0).</p>
+          <p>Cartografía de © colaboradores de OpenStreetMap. Fotografía de portada adaptada en tamaño y encuadre bajo <a className="underline" href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</p>
+          <p>Tipografía Work Sans (SIL OFL).</p>
+        </div>
       </footer>
     </div>
   );

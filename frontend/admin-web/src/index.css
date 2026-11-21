@@ -1,18 +1,32 @@
 @import "tailwindcss";
 
-/* Misma identidad que el portal ciudadano (UX §2), con densidad de escritorio. Contrastes WCAG:
-   blanco sobre brand-700 7,13:1; sobre brand-800 9,11:1; muted sobre blanco 7,56:1. */
-@theme {
-  --color-brand-50: #f0fdf4;
-  --color-brand-100: #dcfce7;
-  --color-brand-600: #15803d;
-  --color-brand-700: #166534;
-  --color-brand-800: #14532d;
-  --color-ink: #1f2937;
-  --color-muted: #4b5563;
+@font-face {
+  font-family: "Work Sans";
+  src: url("../assets/work-sans-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
 }
 
-body { @apply bg-gray-50 text-ink antialiased; }
+@theme {
+  --color-brand-50: #f1f5f4;
+  --color-brand-100: #e2e9e6;
+  --color-brand-200: #c4d1cb;
+  --color-brand-600: #406d5f;
+  --color-brand-700: #175c48;
+  --color-brand-800: #142e27;
+  --color-cal: #fff;
+  --color-ink: #1c2824;
+  --color-muted: #4c5b55;
+  --font-sans: "Work Sans", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --shadow-soft: 0 1px 2px rgb(20 46 39 / .09);
+  --shadow-card: 0 2px 8px rgb(20 46 39 / .06);
+}
+
+body { @apply bg-brand-50 font-sans text-ink antialiased; }
+h1, h2 { font-family: var(--font-display); letter-spacing: -.035em; font-weight: 650; }
+thead { @apply bg-brand-50 text-brand-800; }
 
 /* Foco siempre visible para navegación por teclado (WCAG 2.4.7 / 2.4.11). */
 :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }

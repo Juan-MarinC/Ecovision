@@ -1,13 +1,13 @@
+import { Icon } from "../components/icons";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError, type Category, getCategories, OFFLINE, submitReport, type SubmitResult } from "../api";
-import { Alert, Button, Heading, LinkButton } from "../components/ui";
+import { Alert, Button, Heading, LIFT, LinkButton } from "../components/ui";
 import { clearDraft, type Draft, emptyDraft, loadDraft, saveDraft } from "../draft";
 import { compressPhoto } from "../photo";
 
 // El mapa se carga solo al llegar al paso 3: la portada queda ligera en móviles de gama baja.
 const LocationPicker = lazy(() => import("../components/LocationPicker"));
 
-const ICONS: Record<string, string> = { "trash-bag": "🗑️", bricks: "🧱", sofa: "🛋️", hazard: "⚠️", other: "❓" };
 const SUBTYPES: Record<string, string> = {
   UNKNOWN: "No estoy seguro",
   ELECTRONIC: "Electrónicos",
@@ -125,11 +125,14 @@ function CategoryStep({ categories, onPick }: { categories: Category[]; onPick: 
             <button
               type="button"
               onClick={() => onPick(c)}
-              className="flex min-h-16 w-full items-center gap-4 rounded-xl border-2 border-brand-700 bg-white p-4 text-left hover:bg-brand-50"
+              // Con A++ en móvil el icono va encima: al lado, el texto quedaba en ~140 px y desbordaba.
+              className={`flex min-h-16 w-full items-center gap-4 rounded-md max-sm:[html[data-text=xl]_&]:flex-col max-sm:[html[data-text=xl]_&]:items-start border border-brand-200 bg-white p-4 text-left hover:border-brand-800 hover:bg-brand-50 ${LIFT}`}
             >
-              <span aria-hidden="true" className="text-3xl">{ICONS[c.icon] ?? "•"}</span>
-              <span>
-                <span className="block text-lg font-semibold text-brand-800">{c.name}</span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brand-50">
+                <Icon name={c.icon} className="h-6 w-6 text-brand-700" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-xl font-semibold leading-tight text-brand-800">{c.name}</span>
                 <span className="block text-base text-muted">{c.help}</span>
               </span>
             </button>
@@ -157,7 +160,7 @@ function SafetyStep(props: {
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">¿Sabes qué es? (opcional)</legend>
         {(props.category.subtypes ?? []).map((s) => (
-          <label key={s} className="flex min-h-12 items-center gap-3 rounded-lg border-2 border-gray-300 px-3 text-lg">
+          <label key={s} className="flex min-h-12 items-center gap-3 rounded-xl border border-brand-200 bg-white px-3 text-lg">
             <input
               type="radio"
               name="subtipo"
@@ -204,13 +207,13 @@ function PhotoStep(props: { photo: Blob | null; onPhoto: (b: Blob) => void; onBa
       <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1}
         aria-hidden="true" onChange={(e) => pick(e.target.files?.[0])} />
       <Button onClick={() => camera.current?.click()} disabled={busy}>
-        <span aria-hidden="true" className="mr-2">📷</span>Tomar foto
+        <Icon name="camera" />Tomar foto
       </Button>
       <Button variant="secondary" onClick={() => gallery.current?.click()} disabled={busy}>
         Elegir una foto de mi teléfono
       </Button>
       {busy && <p role="status" className="text-lg">Preparando la foto…</p>}
-      {url && <img src={url} alt="Vista previa de la foto que vas a enviar" className="w-full rounded-xl border-2 border-gray-300" />}
+      {url && <img src={url} alt="Vista previa de la foto que vas a enviar" className="w-full rounded-2xl border border-brand-200" />}
       <Button onClick={props.onNext} disabled={!props.photo || busy}>Continuar</Button>
       <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
     </section>
@@ -270,7 +273,7 @@ function ConfirmStep(props: {
           rows={3}
           value={draft.description}
           onChange={(e) => props.onChange({ description: e.target.value })}
-          className="mt-1 w-full rounded-lg border-2 border-gray-500 p-3 text-lg"
+          className="mt-1 w-full rounded-lg border-2 border-muted p-3 text-lg"
         />
         <p id="descripcion-ayuda" className="text-base text-muted">
           {draft.description.length} de {MAX_DESCRIPTION} caracteres. No escribas nombres ni datos personales.
@@ -305,7 +308,7 @@ function Done({ result }: { result: SubmitResult }) {
       <p className="text-lg">
         Lugar: {result.territory.neighborhood}, {result.territory.commune}. Estado: <strong>{result.status.label}</strong>.
       </p>
-      <div className="rounded-xl border-4 border-brand-700 p-5 text-center">
+      <div className="rounded-2xl border-2 border-dashed border-brand-600 bg-white p-5 text-center">
         <p className="text-lg">Tu código para consultarlo:</p>
         <p className="font-mono text-3xl font-bold tracking-wider text-brand-800">{result.public_code}</p>
       </div>

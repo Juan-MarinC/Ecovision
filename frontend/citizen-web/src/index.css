@@ -1,23 +1,133 @@
 @import "tailwindcss";
 
-/* Identidad (UX §2). Contrastes WCAG medidos: blanco sobre brand-700 (botones) 7,13:1;
-   sobre brand-800 (cabecera) 9,11:1; muted sobre blanco 7,56:1; blanco sobre brand-600 5,02:1. */
+@font-face {
+  font-family: "Work Sans";
+  src: url("/fonts/work-sans-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @theme {
-  --color-brand-50: #f0fdf4;
-  --color-brand-100: #dcfce7;
-  --color-brand-600: #15803d;
-  --color-brand-700: #166534;
-  --color-brand-800: #14532d;
-  --color-ink: #1f2937;
-  --color-muted: #4b5563;
+  --color-brand-50: #f1f5f4;
+  --color-brand-100: #e2e9e6;
+  --color-brand-200: #c4d1cb;
+  --color-brand-600: #406d5f;
+  --color-brand-700: #175c48;
+  --color-brand-800: #142e27;
+  --color-cal: #fff;
+  --color-ink: #1c2824;
+  --color-muted: #4c5b55;
+  --font-sans: "Work Sans", system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --shadow-soft: 0 1px 2px rgb(20 46 39 / .09);
+  --shadow-card: 0 2px 8px rgb(20 46 39 / .06);
 }
 
 /* Texto base 18 px (UX §8) escalable por el ciudadano: html[data-text="lg|xl"]. */
-html { font-size: 112.5%; }
+/* scroll-padding: el header es sticky y no debe tapar lo que recibe el foco (WCAG 2.4.11). */
+html { font-size: 112.5%; scroll-padding-top: 6rem; }
 html[data-text="lg"] { font-size: 131.25%; }
 html[data-text="xl"] { font-size: 150%; }
 
-body { @apply bg-white text-ink antialiased; }
+body {
+  @apply bg-cal font-sans text-ink antialiased;
+}
+
+.landing-frame { width: min(69rem, calc(100% - 2rem)); margin-inline: auto; }
+.service-header { background: var(--color-brand-800); color: white; }
+.service-header > div { min-height: 4rem; }
+.service-wordmark { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; font-size: 1.3rem; letter-spacing: -.065em; font-weight: 710; }
+.service-wordmark img { width: 1.8rem; height: 1.8rem; }
+.service-navigation { display: none; }
+.type-controls { display: flex; align-items: center; flex-shrink: 0; color: #ebf3ef; }
+.type-controls button { cursor: pointer; border-bottom: 2px solid transparent; }
+.type-controls button:hover, .service-navigation a:hover { background: #26483c; }
+.type-controls [aria-pressed=true], .service-navigation [aria-current=page] { border-bottom-color: #aaceb9; }
+
+.service-intro { display: grid; gap: 1.7rem; padding-block: clamp(2rem, 5.5vw, 4.4rem); }
+.service-territory { display: flex; align-items: center; gap: .55rem; color: var(--color-brand-700); font-size: .86rem; font-weight: 600; }
+.service-territory span { color: var(--color-muted); }
+.service-title { max-width: 15ch; margin-block: .85rem .8rem; font-size: clamp(2.3rem, 5vw, 4.2rem); line-height: 1.02; letter-spacing: -.065em; }
+.service-description { max-width: 44ch; color: var(--color-muted); font-size: 1.08rem; line-height: 1.55; }
+.service-shortcuts { display: grid; align-content: center; gap: .5rem; }
+.service-shortcuts .ev-control, .service-shortcut { justify-content: flex-start; text-align: left; padding-inline: 1rem; }
+.service-shortcut { display: inline-flex; align-items: center; gap: .65rem; min-height: 48px; color: var(--color-brand-700); font-weight: 600; text-decoration: underline; text-underline-offset: .22em; }
+
+.ev-control { display: inline-flex; align-items: center; justify-content: center; gap: .65rem; min-height: 48px; border: 1px solid transparent; border-radius: .36rem; padding: .66rem 1.1rem; font-size: .95rem; font-weight: 620; line-height: 1.35; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.ev-primary { color: white; background: var(--color-brand-700); }
+.ev-primary:hover, .ev-primary:active { background: var(--color-brand-800); }
+.ev-secondary { color: var(--color-brand-800); background: white; border-color: #81988e; }
+.ev-secondary:hover { background: var(--color-brand-50); border-color: var(--color-brand-700); }
+.ev-ghost { color: var(--color-brand-700); text-decoration: underline; text-underline-offset: .22em; }
+.ev-ghost:hover, .service-shortcut:hover { background: var(--color-brand-50); }
+.ev-control:disabled { background: var(--color-brand-100); color: var(--color-muted); border-color: var(--color-brand-200); cursor: not-allowed; }
+.service-band { display: grid; align-items: center; gap: 1.5rem; padding-block: 1.5rem; }
+.service-lookup { container-type: inline-size; min-width: 0; }
+.lookup-fields { display: grid; gap: .5rem; }
+.lookup-fields input { width: 100%; min-height: 48px; min-width: 0; padding: .6rem .8rem; border: 1px solid #78887f; border-radius: .36rem; background: white; text-transform: uppercase; }
+.lookup-fields input::placeholder { color: #626e68; }
+@container (min-width: 18rem) {
+  .lookup-fields { grid-template-columns: minmax(0, 1fr) auto; }
+}
+.district-photo { min-width: 0; }
+.district-photo img { width: 100%; height: clamp(8rem, 15vw, 12rem); object-fit: cover; object-position: 50% 52%; }
+.district-photo figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .2rem .7rem; padding-top: .4rem; font-size: .74rem; color: var(--color-muted); }
+.district-photo figcaption a { text-decoration: underline; text-underline-offset: .15em; }
+.service-section { border-bottom: 1px solid var(--color-brand-100); padding-block: clamp(2rem, 4vw, 3.3rem); }
+.service-section > div { display: grid; align-items: start; gap: 1.3rem; }
+.service-steps, .status-register { display: grid; }
+.service-steps li, .status-register li { display: flex; align-items: baseline; gap: .9rem; padding-block: .78rem; border-top: 1px solid var(--color-brand-200); }
+.service-steps li:first-child, .status-register li:first-child { padding-top: 0; border-top: 0; }
+.service-steps h3, .status-register h3 { font-size: 1rem; font-weight: 650; }
+.service-steps p, .status-register p { margin-top: .25rem; color: var(--color-muted); }
+.step-number { display: inline-grid; flex-shrink: 0; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--color-brand-50); color: var(--color-brand-700); font-size: .82rem; font-weight: 650; }
+.status-register li { display: grid; gap: .1rem; }
+.status-register h3 { display: flex; align-items: center; gap: .6rem; }
+.status-register h3 span { flex-shrink: 0; width: .7rem; height: .7rem; border-radius: 50%; border: 1px solid rgb(0 0 0 / .2); }
+.service-page { width: min(37rem, calc(100% - 2rem)); margin-inline: auto; padding-block: 2rem 3rem; }
+.map-workspace { padding-block: 2rem; }
+.map-controls { align-self: start; display: grid; gap: 1rem; }
+@media (min-width: 56rem) {
+  .landing-frame { width: min(69rem, calc(100% - 5rem)); }
+  .service-navigation { display: flex; margin-inline: auto 1.3rem; gap: 1rem; }
+  .service-navigation a { display: grid; align-items: center; min-height: 3rem; padding-inline: .25rem; border-bottom: 2px solid transparent; font-size: .9rem; }
+  .service-navigation a[aria-current=page] { border-color: #aaceb9; }
+  .service-intro { grid-template-columns: 1.6fr 1fr; align-items: center; gap: 5%; }
+  .service-shortcuts { border-left: 1px solid var(--color-brand-200); padding-left: clamp(1.5rem, 4vw, 3.5rem); }
+  .service-band { grid-template-columns: 1fr 1.1fr; gap: 8%; padding-block: 1.7rem; }
+  .service-section > div { grid-template-columns: minmax(0,.8fr) minmax(0,1.5fr); gap: 6%; }
+  .service-section h2 { max-width: 16ch; }
+  .map-layout { display: grid; grid-template-columns: minmax(13rem, .7fr) minmax(0, 2fr); gap: 2rem; align-items: start; }
+}
+@media (max-width: 360px) {
+  .service-header .landing-frame { width: calc(100% - 1rem); }
+  .service-wordmark { gap: .2rem; font-size: 1rem; }
+  .service-wordmark img { width: 24px; height: 24px; }
+}
+
+/* Select con chevrón propio en verde bosque (el nativo varía por sistema). */
+.ev-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23183d32' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 1.25rem;
+}
+
+/* Controles de MapLibre: área táctil de 48 px (UX §8) y estilo de la marca. */
+.maplibregl-ctrl-group {
+  border: 2px solid var(--color-brand-600) !important;
+  border-radius: 0.875rem !important;
+  box-shadow: var(--shadow-soft) !important;
+  overflow: hidden;
+}
+/* Doble clase: el CSS de MapLibre se carga después con la misma especificidad (29 px). */
+.maplibregl-ctrl.maplibregl-ctrl-group button { width: 48px; height: 48px; }
+
+h1, h2, h3 { font-family: var(--font-display); font-weight: 650; letter-spacing: -.035em; }
+.service-title { font-weight: 640; }
+.service-header :focus-visible { outline-color: #d3efad; outline-offset: -3px; }
 
 /* Foco siempre visible para navegación por teclado (WCAG 2.4.7 / 2.4.11). */
 :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }

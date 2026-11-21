@@ -26,7 +26,7 @@ function App() {
   else if (path === "/mapa") page = <MapPage />;
   else if (path === "/ayudar") page = <Help />;
   else page = <NotFound />;
-  return <Layout>{page}</Layout>;
+  return <Layout path={path}>{page}</Layout>;
 }
 
 createRoot(document.getElementById("root") as HTMLElement).render(

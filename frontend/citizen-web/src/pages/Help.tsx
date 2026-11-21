@@ -1,3 +1,4 @@
+import { Icon } from "../components/icons";
 import { useEffect, useState } from "react";
 import { type ApiError, getNeedsVerification, type MapItem } from "../api";
 import { askPosition, ItemCard } from "../components/items";
@@ -31,13 +32,18 @@ export function Help() {
           else setError("No pudimos usar tu ubicación. Te mostramos primero los más antiguos.");
         }}
       >
-        <span aria-hidden="true" className="mr-2">📍</span>Ver los más cercanos a mí
+        <Icon name="pin" />Ver los más cercanos a mí
       </Button>
       {error && <Alert kind="warning">{error}</Alert>}
       {items === null ? (
         <p role="status" className="text-lg">Buscando lugares…</p>
       ) : items.length === 0 ? (
-        <Alert kind="info">Por ahora no hay lugares que necesiten confirmación. ¡Gracias por ayudar!</Alert>
+        <p className="flex items-center gap-4 border-y border-brand-200 bg-brand-50 p-4 text-lg">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center text-brand-700">
+            <Icon name="check" className="h-7 w-7" />
+          </span>
+          Por ahora no hay lugares que necesiten confirmación. ¡Gracias por ayudar!
+        </p>
       ) : (
         <ul aria-label="Lugares que necesitan confirmación" className="space-y-3">
           {items.map((i) => (

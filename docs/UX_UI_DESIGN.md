@@ -371,3 +371,44 @@ ubicación → Enviar.**
 Este recorrido deberá ser rápido, comprensible y sin obstáculos
 innecesarios. La meta de menos de un minuto es un objetivo de diseño que
 deberá comprobarse mediante pruebas con usuarios reales.
+
+## 12. Primera versión del sistema visual (2026-11-18)
+
+Decisión del responsable sobre la exploración de `DESIGN_EXPLORATION.md`. Sustituye la identidad provisional.
+
+- **Color:** verde bosque `#183D32` (marca y titulares), verde de acción `#2F5D46`, verde natural `#4F795B`,
+  salvia `#B7C99B` y salvia clara `#EEF2E6` (superficies), fondo cal `#F6F7F4` (blanco frío, no crema) y texto
+  asfalto `#1E2A2B`. Los únicos acentos son los cuatro colores de estado, siempre acompañados de texto.
+  Contrastes medidos en `frontend/citizen-web/src/index.css`.
+- **Tipografía (autoalojada, SIL OFL):** Fraunces variable para titulares (peso 600, eje SOFT al máximo: serif
+  suave y cálida), interletrado -0,01 em; Atkinson Hyperlegible 400/700 y cursiva para el texto (diseñada para baja visión), 18 px de base.
+- **Iconos:** juego SVG propio (`src/components/icons.tsx`), trazo de 1,75 px; sin emojis.
+- **Tono claro y suave (ajuste del responsable):** cabecera blanca con el logo en bosque; el verde oscuro queda
+  para la acción principal y los titulares, no para bloques de fondo. Secciones alternan blanco, cal y salvia clara.
+- **Presentación (`/`):** composición editorial: titular y acciones sobre cal, con la foto real de una calle de
+  Castilla al lado (debajo en móvil) y su crédito; titular «Una ciudad más limpia comienza en tu barrio.»; pasos;
+  cronología de estados con sus colores; privacidad sobre salvia clara; avisos. Ancho completo (el resto de pantallas conserva la columna
+  de móvil).
+- **Mapa:** paleta del estilo «light» con más contraste y tono frío (manzanas y edificios más oscuros, bordes de
+  calle marcados, nombres más oscuros) para que se distingan las calles; marcadores más grandes con borde blanco y
+  halo; leyenda con nombres debajo del mapa; selector Mapa/Lista segmentado.
+- **Reportar:** barra de progreso de 4 pasos con nombre (el texto «Paso N de 4» es el que se anuncia); tipos de
+  problema como tarjetas con el icono en un mosaico.
+- **Inicio (`/inicio`):** reporte destacado y dos enlaces con una línea de explicación. La consulta por código también está en la portada. La
+  cobertura como texto con icono, sin caja de aviso.
+- **Fichas y listas:** tarjetas con franja del color de estado (el estado también va escrito); en la ficha y en la
+  consulta de un reporte, el estado actual destacado arriba y el historial como línea de tiempo.
+- **Texto:** sin puntos medios para unir datos; frases completas («Tejelo, actualizado el…»).
+- **Panel administrativo:** paleta, marca y fuentes compartidas con el portal. Cabecera clara, indicadores con su definición y tabla de reportes con desplazamiento horizontal en pantallas estrechas.
+- **Pendiente:** historias de recuperación con antes y después
+  reales (requiere un endpoint público) y más fotografía propia del barrio.
+
+## 13. Diseño vigente del portal y del panel (2026-11-21)
+
+El responsable eligió la dirección de servicio público digital, minimalista y sobria. Esta revisión actualiza la tipografía, los controles y la distribución descritos en el apartado 12.
+
+- **Tipografía.** Work Sans variable, alojada con cada aplicación. El portal conserva el texto base de 18 px y los tres ajustes de tamaño.
+- **Portada.** El título nombra el servicio y el barrio. El primer bloque reúne el reporte, el mapa y la consulta por código. La fotografía de Castilla acompaña la consulta e identifica lugar y autor.
+- **Controles.** El botón verde inicia un reporte. El botón con borde abre el mapa y el enlace de consulta lleva al formulario. El campo de código conserva su etiqueta cuando el usuario empieza a escribir.
+- **Distribución.** En escritorio, los filtros quedan al lado del mapa. En móvil se sitúan encima. El formulario de consulta adapta sus controles al ancho disponible en cada pantalla.
+- **Referencias.** La prioridad de las acciones toma como referencia los [botones de GOV.UK](https://design-system.service.gov.uk/components/button/). Para los filtros se estudió el [panel de Calcite](https://developers.arcgis.com/calcite-design-system/components/shell-panel/). El formulario sigue el patrón de [consultas de contenedor de Tailwind](https://tailwindcss.com/docs/responsive-design). La [familia Work Sans](https://fontsource.org/fonts/work-sans) se distribuye bajo SIL OFL.

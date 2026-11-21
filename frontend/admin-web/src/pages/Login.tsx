@@ -31,7 +31,8 @@ export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   };
 
   return (
-    <main className="mx-auto mt-16 max-w-sm rounded-xl bg-white p-6 shadow">
+    <main className="mx-auto mt-10 w-[calc(100%-2rem)] max-w-md border-t-4 border-brand-800 bg-white px-6 py-8 sm:mt-20 sm:px-10">
+      <img src="/admin/icon.svg" alt="" width="46" height="46" className="mb-5" />
       <Heading>Panel de EcoVision</Heading>
       <form onSubmit={submit} className="space-y-4">
         <label className="block font-semibold">

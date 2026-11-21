@@ -6,12 +6,12 @@ import { navigate } from "./router";
 type Variant = "primary" | "secondary" | "danger";
 const VARIANTS: Record<Variant, string> = {
   primary: "bg-brand-700 text-white hover:bg-brand-800 disabled:bg-gray-400",
-  secondary: "bg-white text-brand-800 border-2 border-brand-700 hover:bg-brand-50 disabled:text-gray-500 disabled:border-gray-400",
+  secondary: "bg-white text-brand-800 border border-brand-600 hover:bg-brand-50 disabled:text-gray-500 disabled:border-gray-400",
   danger: "bg-white text-red-800 border-2 border-red-700 hover:bg-red-50 disabled:text-gray-500 disabled:border-gray-400",
 };
 
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return <button type="button" className={`min-h-11 rounded-lg px-4 py-2 font-semibold ${VARIANTS[variant]} ${className}`} {...props} />;
+  return <button type="button" className={`min-h-11 cursor-pointer rounded-md px-4 py-2 font-semibold transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`} {...props} />;
 }
 
 export function Link({ to, children, className = "" }: { to: string; children: ReactNode; className?: string }) {

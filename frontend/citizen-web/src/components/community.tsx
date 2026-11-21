@@ -1,3 +1,4 @@
+import { Icon } from "./icons";
 import { useRef, useState } from "react";
 import { ApiError, type Community, type Status, validate, type ValidationKind } from "../api";
 import { STATUS_COLORS } from "../status";
@@ -10,7 +11,7 @@ export function StatusBadge({ status }: { status: Status }) {
     <span className="inline-flex items-center gap-2 font-bold">
       <span
         aria-hidden="true"
-        className="inline-block h-4 w-4 rounded-full border-2 border-white ring-1 ring-gray-500"
+        className="inline-block h-4 w-4 rounded-full border-2 border-white ring-1 ring-muted"
         style={{ backgroundColor: STATUS_COLORS[status.color] ?? "#4b5563" }}
       />
       {status.label}
@@ -62,7 +63,7 @@ export function ValidationActions({ kind, code }: { kind: "report" | "critical_p
         Creo que ya lo limpiaron
       </Button>
       <Button variant="secondary" disabled={busy} onClick={() => camera.current?.click()}>
-        <span aria-hidden="true" className="mr-2">📷</span>Agregar fotografía
+        <Icon name="camera" />Agregar fotografía
       </Button>
       <input
         ref={camera}

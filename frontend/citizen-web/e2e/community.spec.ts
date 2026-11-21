@@ -71,7 +71,7 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
   await expect(page.getByText("3 vecinos reportaron este lugar")).toBeVisible();
   await expect(page.getByText("2 vecinos confirmaron que sigue ahí.")).toBeVisible();
   await expect(page.getByText("El problema volvió a aparecer")).toBeVisible();
-  await expect(page.getByText(/Terminada · Emvarias/)).toBeVisible();
+  await expect(page.getByText(/Terminada, a cargo de Emvarias/)).toBeVisible();
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Sí, todavía está ahí" }).click();
@@ -98,13 +98,13 @@ test("la presentación explica el proyecto y lleva a la app", async ({ page }) =
   );
   await page.route("**/api/v1/coverage", (r) => r.fulfill({ json: [] }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Recuperemos nuestras calles, entre todos" })).toBeFocused();
-  await expect(page.getByRole("region", { name: "Cómo funciona" })).toContainText("Toma una foto");
-  await expect(page.getByRole("region", { name: "Qué pasa con tu reporte" })).toContainText("Limpieza verificada");
-  await expect(page.getByText("Lugares con el problema activo")).toBeVisible(); // sin jerga (Q-1)
+  await expect(page.getByRole("heading", { level: 1, name: "Reportes de basura en Tejelo" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Cómo reportar en Tejelo" })).toContainText("Toma una foto");
+  await expect(page.getByRole("region", { name: "Qué pasa después de reportar" })).toContainText("Limpieza verificada");
+  await expect(page.getByText("lugares con el problema activo")).toBeVisible(); // sin jerga (Q-1)
   await expect(page.getByText("Confirmados y aún sin limpieza verificada.")).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("link", { name: "Entrar a EcoVision" }).first().click();
+  await page.getByRole("link", { name: "Entrar a EcoVision" }).click();
   await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByRole("navigation", { name: "Acciones principales" })).toBeVisible();
 });

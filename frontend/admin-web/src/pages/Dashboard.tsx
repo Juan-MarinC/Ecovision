@@ -19,7 +19,7 @@ export function Dashboard() {
       <Heading>Resumen</Heading>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {data.indicators.map((i) => (
-          <li key={i.code} className="rounded-xl bg-white p-4 shadow">
+          <li key={i.code} className="border-t-2 border-brand-600 bg-white p-4">
             <p className="text-sm font-semibold text-muted">{i.label}</p>
             <p className="text-3xl font-bold text-brand-800">{i.value}</p>
             {/* Definición siempre visible para evitar lecturas equivocadas (UX §5). */}
@@ -30,7 +30,7 @@ export function Dashboard() {
       <p className="text-sm text-muted">Datos al {DATE_TIME.format(new Date(data.as_of))}.</p>
       <section aria-labelledby="recientes">
         <h2 id="recientes" className="mb-2 text-xl font-bold">Reportes recientes</h2>
-        <table className="w-full rounded-xl bg-white text-left shadow">
+        <div className="overflow-x-auto"><table className="w-full bg-white text-left">
           <thead>
             <tr className="border-b">
               <th scope="col" className="p-3">Código</th>
@@ -49,7 +49,7 @@ export function Dashboard() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       </section>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, getReport, type PublicReport } from "../api";
 import { CommunitySummary, StatusBadge, ValidationActions } from "../components/community";
 import { Alert, Heading, LinkButton } from "../components/ui";
+import { STATUS_COLORS } from "../status";
 
 const DATE = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short" });
 
@@ -30,20 +31,21 @@ export function Lookup({ code }: { code: string }) {
   return (
     <div className="space-y-5">
       <Heading>Reporte {report.public_code}</Heading>
-      <dl className="space-y-3 rounded-xl bg-brand-50 p-4 text-lg">
+      {/* El estado nunca depende solo del color (UX §2): siempre va con texto. */}
+      <p
+        className="rounded-2xl border border-l-[6px] border-brand-200 bg-white p-4 text-xl"
+        style={{ borderLeftColor: STATUS_COLORS[report.status.color] ?? "#4b5563" }}
+      >
+        <span className="block text-base text-muted">Estado actual</span>
+        <StatusBadge status={report.status} />
+      </p>
+      <dl className="grid gap-4 rounded-2xl bg-brand-50 p-5 text-lg sm:grid-cols-2">
         <div>
-          <dt className="font-semibold">Estado</dt>
-          {/* El estado nunca depende solo del color (UX §2): siempre va con texto. */}
-          <dd>
-            <StatusBadge status={report.status} />
-          </dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Tipo de problema</dt>
+          <dt className="text-base font-semibold text-muted">Tipo de problema</dt>
           <dd>{report.category}</dd>
         </div>
         <div>
-          <dt className="font-semibold">Lugar</dt>
+          <dt className="text-base font-semibold text-muted">Lugar</dt>
           <dd>
             {report.territory.neighborhood}, {report.territory.commune}
           </dd>
@@ -52,7 +54,7 @@ export function Lookup({ code }: { code: string }) {
       {report.photos.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
           {report.photos.map((u, i) => (
-            <img key={u} src={u} alt={`Foto del reporte (${i + 1} de ${report.photos.length})`} className="w-full rounded-lg" />
+            <img key={u} src={u} alt={`Foto del reporte (${i + 1} de ${report.photos.length})`} className="w-full rounded-xl" />
           ))}
         </div>
       )}
@@ -77,10 +79,12 @@ export function Lookup({ code }: { code: string }) {
       )}
       <section aria-labelledby="historial">
         <h2 id="historial" className="mb-2 text-xl font-bold">Historial</h2>
-        <ol className="space-y-2 text-lg">
+        <ol className="ml-2 border-l-2 border-brand-200 text-lg">
           {report.history.map((h) => (
-            <li key={h.at + h.label} className="border-l-4 border-brand-600 pl-3">
-              <span className="font-semibold">{h.label}</span> — {DATE.format(new Date(h.at))}
+            <li key={h.at + h.label} className="relative pb-4 pl-5 last:pb-0">
+              <span aria-hidden="true" className="absolute -left-[7px] top-2 h-3 w-3 rounded-full bg-brand-600" />
+              <span className="block font-semibold">{h.label}</span>
+              <span className="block text-base text-muted">{DATE.format(new Date(h.at))}</span>
             </li>
           ))}
         </ol>

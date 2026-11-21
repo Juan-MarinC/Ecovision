@@ -1,3 +1,4 @@
+import { Icon } from "./icons";
 import { Map as MapLibre, Marker, NavigationControl } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, locate, type Place } from "../api";
@@ -37,7 +38,7 @@ export default function LocationPicker(props: {
     const initial: [number, number] = props.lat !== null && props.lon !== null ? [props.lon, props.lat] : START;
     const m = new MapLibre({ container: container.current as HTMLDivElement, style: baseStyle(), center: initial, zoom: 16 });
     m.addControl(new NavigationControl({ showCompass: false }), "top-right");
-    const mk = new Marker({ draggable: true, color: "#b91c1c" }).setLngLat(initial).addTo(m);
+    const mk = new Marker({ draggable: true, color: "#183d32" }).setLngLat(initial).addTo(m);
     mk.on("dragend", () => {
       const p = mk.getLngLat();
       setPoint(p.lat, p.lng, sourceRef.current === "MANUAL" ? "MANUAL" : "GPS_ADJUSTED");
@@ -101,18 +102,18 @@ export default function LocationPicker(props: {
   return (
     <div className="space-y-4">
       <Button onClick={useGps} disabled={locating}>
-        <span aria-hidden="true" className="mr-2">📍</span>
+        <Icon name="pin" />
         {locating ? "Buscando tu ubicación…" : "Usar mi ubicación"}
       </Button>
-      <p className="text-lg">O toca el mapa para marcar el lugar. Puedes arrastrar el punto rojo para corregirlo.</p>
+      <p className="text-lg">O toca el mapa para marcar el lugar. Puedes arrastrar el punto para corregirlo.</p>
       <div
         ref={container}
         role="application"
         aria-label="Mapa para marcar dónde está la basura"
-        className="h-80 w-full overflow-hidden rounded-xl border-2 border-gray-300"
+        className="h-80 w-full overflow-hidden rounded-xl border-2 border-muted"
       />
       {/* Alternativa sin arrastrar (teclado, lector de pantalla, motricidad fina). */}
-      <fieldset className="rounded-xl border-2 border-gray-300 p-3">
+      <fieldset className="rounded-xl border-2 border-brand-600 p-3">
         <legend className="px-1 text-lg font-semibold">Mover el punto {STEP_M} metros</legend>
         <div className="grid grid-cols-3 gap-2">
           <span />

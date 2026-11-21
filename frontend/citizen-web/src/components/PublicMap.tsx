@@ -7,6 +7,13 @@ import { navigate } from "../router";
 import { detailPath } from "./items";
 import { Alert } from "./ui";
 
+const LEGEND = [
+  ["yellow", "Pendiente de verificación"],
+  ["red", "Problema confirmado"],
+  ["blue", "En limpieza"],
+  ["green", "Limpieza verificada"],
+] as const;
+
 /** Mapa público (UX §4 Pantalla 3). Se carga aparte: quien solo usa la lista no lo descarga.
  * Cada marcador abre su ficha; la lista es la alternativa accesible con teclado. */
 export default function PublicMap({ filters }: { filters: Filters }) {
@@ -42,11 +49,18 @@ export default function PublicMap({ filters }: { filters: Filters }) {
     m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
     m.on("load", () => {
       m.addSource("items", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      // Halo oscuro difuso debajo y borde blanco: el marcador se separa de calles y manzanas.
+      m.addLayer({
+        id: "items-halo",
+        type: "circle",
+        source: "items",
+        paint: { "circle-radius": 15, "circle-color": "#1e2a2b", "circle-opacity": 0.22, "circle-blur": 0.6 },
+      });
       m.addLayer({
         id: "items",
         type: "circle",
         source: "items",
-        paint: { "circle-radius": 9, "circle-color": ["get", "color"], "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
+        paint: { "circle-radius": 11, "circle-color": ["get", "color"], "circle-stroke-width": 3, "circle-stroke-color": "#ffffff" },
       });
       m.on("click", "items", (e) => {
         const path = e.features?.[0]?.properties?.path;
@@ -75,12 +89,23 @@ export default function PublicMap({ filters }: { filters: Filters }) {
 
   return (
     <div className="space-y-3">
-      <div
-        ref={container}
-        role="region"
-        aria-label="Mapa de lugares reportados. Para recorrerlos con el teclado, usa la vista en lista."
-        className="h-96 w-full overflow-hidden rounded-xl border-2 border-gray-300"
-      />
+      <div className="overflow-hidden rounded-lg border border-brand-200 bg-white">
+        <div
+          ref={container}
+          role="region"
+          aria-label="Mapa de lugares reportados. Para recorrerlos con el teclado, usa la vista en lista."
+          className="h-[62svh] min-h-80 w-full overflow-hidden"
+        />
+        {/* La leyenda queda fuera del mapa para dejar visibles las calles y la atribución. */}
+        <ul aria-label="Qué significa cada color" className="flex flex-wrap gap-x-5 gap-y-2 border-t border-brand-200 px-4 py-3 text-sm text-ink">
+          {LEGEND.map(([color, label]) => (
+            <li key={color} className="flex items-center gap-2">
+              <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full ring-2 ring-white" style={{ backgroundColor: STATUS_COLORS[color] }} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
       {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
     </div>
   );

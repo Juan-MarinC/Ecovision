@@ -4,10 +4,11 @@ import { navigate } from "../router";
 /** Componentes accesibles base (UX §8): áreas táctiles ≥ 48 px, foco visible, texto claro. */
 
 type Variant = "primary" | "secondary" | "ghost";
+export const LIFT = "motion-safe:transition-colors";
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-brand-700 text-white hover:bg-brand-800 disabled:bg-gray-400",
-  secondary: "bg-white text-brand-800 border-2 border-brand-700 hover:bg-brand-50 disabled:text-gray-500 disabled:border-gray-400",
-  ghost: "text-brand-800 underline underline-offset-4 hover:bg-brand-50",
+  primary: "ev-primary",
+  secondary: "ev-secondary",
+  ghost: "ev-ghost",
 };
 
 export function Button({
@@ -18,7 +19,7 @@ export function Button({
   return (
     <button
       type="button"
-      className={`min-h-12 w-full rounded-xl px-5 py-3 text-lg font-semibold ${VARIANTS[variant]} ${className}`}
+      className={`ev-control w-full ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -29,10 +30,11 @@ export function LinkButton({ to, variant = "secondary", children }: { to: string
     <a
       href={to}
       onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         navigate(to);
       }}
-      className={`flex min-h-12 w-full items-center justify-center rounded-xl px-5 py-3 text-center text-lg font-semibold ${VARIANTS[variant]}`}
+      className={`ev-control w-full text-center ${VARIANTS[variant]}`}
     >
       {children}
     </a>
@@ -53,14 +55,29 @@ export function Alert({ kind = "error", children }: { kind?: "error" | "info" | 
   );
 }
 
+const STEP_NAMES = ["Qué es", "Foto", "Lugar", "Enviar"];
+
 /** Título de pantalla que recibe el foco al aparecer: quien usa lector de pantalla sabe dónde está. */
 export function Heading({ children, step }: { children: ReactNode; step?: number }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
     <div className="mb-4">
-      {step && <p className="text-base font-semibold text-muted">Paso {step} de 4</p>}
-      <h1 ref={ref} tabIndex={-1} className="text-2xl font-bold text-brand-800 outline-none sm:text-3xl">
+      {step && (
+        <>
+          {/* Progreso visual; el texto «Paso N de 4» es lo que se anuncia. */}
+          <ol aria-hidden="true" className="mb-3 grid grid-cols-4 gap-2 py-2">
+            {STEP_NAMES.map((name, i) => (
+              <li key={name} className={`text-sm font-semibold ${i < step ? "text-brand-700" : "text-muted"}`}>
+                <span className={`mb-2 block h-1 ${i < step ? "bg-brand-700" : "bg-brand-100"}`} />
+                {name}
+              </li>
+            ))}
+          </ol>
+          <p className="text-base font-semibold text-muted">Paso {step} de 4</p>
+        </>
+      )}
+      <h1 ref={ref} tabIndex={-1} className="text-3xl leading-[1.08] text-balance text-brand-800 outline-none sm:text-4xl">
         {children}
       </h1>
     </div>
@@ -82,14 +99,15 @@ export function TextSize() {
     localStorage.setItem("ev-text", size);
   }, [size]);
   return (
-    <div role="group" aria-label="Tamaño del texto" className="flex gap-1">
+    <div role="group" aria-label="Tamaño del texto" className="type-controls">
       {SIZES.map((s) => (
         <button
           key={s.key}
           type="button"
           aria-pressed={size === s.key}
           onClick={() => setSize(s.key)}
-          className={`min-h-12 min-w-12 rounded-lg border-2 border-white px-2 font-bold ${size === s.key ? "bg-white text-brand-800" : "text-white"}`}
+          // 48 px fijos (no rem): con la raíz a 18 px, min-w-12 medía 54 px y partía el header en dos filas.
+          className="size-[48px] shrink-0 text-[16px] leading-none font-semibold"
         >
           {/* El nombre accesible empieza por el texto visible (WCAG 2.5.3): "A+ texto grande". */}
           {s.label}
@@ -100,29 +118,28 @@ export function TextSize() {
   );
 }
 
-export function Layout({ children }: { children: ReactNode }) {
+/** La portada y el mapa aprovechan el escritorio. Los formularios conservan una columna de lectura. */
+export function Layout({ children, path }: { children: ReactNode; path: string }) {
   return (
     <>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-white focus:p-3">
         Ir al contenido
       </a>
-      <header className="bg-brand-800 text-white">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-2 px-4 py-2">
-          <a
-            href="/inicio"
-            onClick={(e) => {
-              e.preventDefault();
-              navigate("/inicio");
-            }}
-            className="flex min-h-12 items-center gap-2 text-xl font-bold"
-          >
-            <img src="/icon.svg" alt="" className="h-9 w-9" />
-            EcoVision
+      <header className="service-header">
+        <div className="landing-frame flex items-center justify-between gap-3">
+          <a href="/" className="service-wordmark">
+            <img src="/icon.svg" alt="" width="32" height="32" />
+            <span>EcoVision</span>
           </a>
+          <nav aria-label="Secciones del portal" className="service-navigation">
+            {[[ "/", "Portada" ], ["/inicio", "Servicios"], ["/mapa", "Mapa"], ["/ayudar", "Comunidad"]].map(([to, label]) =>
+              <a key={to} href={to} aria-current={path === to ? "page" : undefined}>{label}</a>
+            )}
+          </nav>
           <TextSize />
         </div>
       </header>
-      <main id="contenido" className="mx-auto max-w-xl px-4 py-6">
+      <main id="contenido" className={path === "/" ? "" : path === "/mapa" ? "landing-frame map-workspace" : "service-page"}>
         {children}
       </main>
     </>
