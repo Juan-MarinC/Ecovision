@@ -168,6 +168,12 @@ export function ModeratedPhoto({ photo, alt, caption, busy, act, approveLabel, c
         <img src={photo.url} alt={alt} className="w-full rounded-lg border" />
       )}
       <p className="flex-1">{caption}</p>
+      {status === "APPROVED" && editing && (
+        // La foto de arriba es el original privado: lo ya borrado no se ve aquí, pero el servidor lo conserva.
+        <p className="text-sm">
+          Las zonas que ya se desenfocaron en la versión publicada se mantienen. Aquí solo marcas las nuevas.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {status === "PENDING" && (
           <Button disabled={busy} onClick={() => publish(regions.length ? `Foto aprobada con ${zones(regions.length)}: ya es pública.` : "Foto aprobada: ya es pública.")}>

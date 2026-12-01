@@ -72,14 +72,24 @@ class Repo:
 
     def set_moderation(self, media_id: UUID, status: str, actor_id: UUID, now: datetime) -> None:
         m = self.media[media_id]
-        self.media[media_id] = MediaRecord(m.id, m.bucket, m.object_key, status, m.derivative)
+        self.media[media_id] = MediaRecord(
+            m.id, m.bucket, m.object_key, status, m.derivative, m.derivative_blur
+        )
 
     def add_public_derivative(
-        self, derivative_id: UUID, parent_id: UUID, bucket: str, key: str, *a: Any
+        self,
+        derivative_id: UUID,
+        parent_id: UUID,
+        bucket: str,
+        key: str,
+        image: Any,
+        actor: Any,
+        now: Any,
+        blur: Any = (),
     ) -> None:
         m = self.media[parent_id]
         self.media[parent_id] = MediaRecord(
-            m.id, m.bucket, m.object_key, m.moderation_status, (derivative_id, bucket, key)
+            m.id, m.bucket, m.object_key, m.moderation_status, (derivative_id, bucket, key), blur
         )
 
     def withdraw_derivative(self, derivative_id: UUID, actor_id: UUID, now: datetime) -> None:
@@ -177,3 +187,26 @@ def test_invalid_zones_are_rejected_before_touching_anything(
         moderate.execute(mid, decision, actor_id=uuid4(), blur=zones)
     assert list(storage.objects) == [("private", "o.jpg")]
     assert repo.media[mid].moderation_status == "PENDING"
+
+
+def test_republishing_never_uncovers_zones_already_blurred() -> None:
+    """Revisión de seguridad: la versión nueva sale del original privado (sin nada borrado). Si solo
+    llevara las zonas nuevas, el rostro borrado en la versión anterior volvería a verse."""
+    storage, repo, sanitizer = Storage(), Repo(), Sanitizer()
+    mid, actor = uuid4(), uuid4()
+    storage.put("private", "o.jpg", b"jpeg", "image/jpeg")
+    repo.media[mid] = MediaRecord(mid, "private", "o.jpg", "PENDING", None)
+    moderate = ModeratePhoto(sanitizer, storage, repo, Audit(), Clock(), "public")
+    face, plate = BlurRegion(0.1, 0.1, 0.1, 0.1), BlurRegion(0.6, 0.7, 0.2, 0.08)
+
+    moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=[face])
+    moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=[plate])
+    assert sanitizer.blurs == [(face,), (face, plate)]
+    assert repo.media[mid].derivative_blur == (face, plate)
+    moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=[plate])  # repetida
+    assert repo.media[mid].derivative_blur == (face, plate)
+
+    many = [BlurRegion(0.0, i / 40, 0.01, 0.01) for i in range(19)]
+    with pytest.raises(InvalidBlurRegion):  # 2 anteriores + 19 nuevas superan el máximo
+        moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=many)
+    assert repo.media[mid].derivative_blur == (face, plate)  # nada cambió

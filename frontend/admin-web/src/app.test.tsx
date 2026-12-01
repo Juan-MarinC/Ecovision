@@ -156,6 +156,7 @@ describe("desenfoque de fotos (ADR-0011)", () => {
     respond([{ ...DETAIL, photos: [{ ...DETAIL.photos[0], moderation_status: "APPROVED" }] }]);
     render(<ReportDetail id={DETAIL.id} />);
     fireEvent.click(await screen.findByRole("button", { name: "Desenfocar y volver a publicar" }));
+    expect(screen.getByText(/ya se desenfocaron en la versión publicada se mantienen/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Volver a publicar con 0 zonas desenfocadas" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Agregar zona" }));
     expect(screen.getByRole("button", { name: "Volver a publicar con 1 zona desenfocada" })).toBeEnabled();

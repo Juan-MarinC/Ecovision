@@ -109,6 +109,7 @@ class MediaRecord:
     object_key: str
     moderation_status: str  # PENDING | APPROVED | REJECTED
     derivative: tuple[UUID, str, str] | None  # (id, bucket, key) de la versión pública
+    derivative_blur: tuple[BlurRegion, ...] = ()  # zonas ya borradas en esa versión
 
 
 class ModerationRepository(Protocol):
@@ -129,6 +130,7 @@ class ModerationRepository(Protocol):
         image: SanitizedImage,
         actor_id: UUID,
         now: datetime,
+        blur: Sequence[BlurRegion] = (),
     ) -> None: ...
 
     def withdraw_derivative(self, derivative_id: UUID, actor_id: UUID, now: datetime) -> None: ...
@@ -157,7 +159,9 @@ class StoreUploadedImage:
 class ModeratePhoto:
     """ADR-0011: una foto solo se publica cuando un moderador la aprueba. Aprobar genera la versión
     pública, con las zonas que el moderador marque borradas; aprobar de nuevo una ya publicada con
-    zonas la reemplaza (p. ej., si una persona pide que la quiten). Rechazar una aprobada la retira.
+    zonas la reemplaza (p. ej., si una persona pide que la quiten). La versión nueva lleva las zonas
+    de la anterior más las nuevas: se genera desde el original privado, que no tiene nada borrado, y
+    volver a publicar nunca debe destapar lo que ya se borró. Rechazar una aprobada la retira.
     La autorización la aplica el composition root."""
 
     sanitizer: ImageSanitizer
@@ -190,15 +194,17 @@ class ModeratePhoto:
         ):
             raise InvalidStatusTransition("Esta foto ya fue moderada con esa decisión")
         now = self.clock.now()
+        applied = tuple(dict.fromkeys((*media.derivative_blur, *blur)))  # anteriores + nuevas
         if approve:
+            check_blur_regions(applied)
             image = self.sanitizer.public_derivative(
-                self.storage.get(media.bucket, media.object_key), blur
+                self.storage.get(media.bucket, media.object_key), applied
             )
             derivative_id = new_id()
             key = f"photos/{now:%Y/%m}/{derivative_id}.webp"  # no adivinable (UUIDv7)
             self.storage.put(self.public_bucket, key, image.content, image.mime_type)
             self.repository.add_public_derivative(
-                derivative_id, media.id, self.public_bucket, key, image, actor_id, now
+                derivative_id, media.id, self.public_bucket, key, image, actor_id, now, applied
             )
         if media.derivative is not None:  # rechazo, o la versión anterior al volver a publicar
             # Primero el registro (deja de listarse) y luego el objeto: si falla el borrado,
@@ -214,7 +220,9 @@ class ModeratePhoto:
             resource_id=media.id,
             after={
                 "reason": (reason or "").strip()[:500] or None,
-                "blur_regions": [[r.x, r.y, r.w, r.h] for r in blur],  # sin datos personales
+                # Fracciones de la foto, sin datos personales: las nuevas y todas las aplicadas.
+                "blur_regions": [[r.x, r.y, r.w, r.h] for r in blur],
+                "blur_regions_applied": [[r.x, r.y, r.w, r.h] for r in applied] if approve else [],
                 "replaced_public_version": republish,
             },
         )

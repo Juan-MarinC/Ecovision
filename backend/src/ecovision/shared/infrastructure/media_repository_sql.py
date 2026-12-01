@@ -1,9 +1,11 @@
+import json
+from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Connection, text
 
-from ecovision.shared.media import MediaRecord, SanitizedImage
+from ecovision.shared.media import BlurRegion, MediaRecord, SanitizedImage
 
 
 class SqlMediaRepository:
@@ -39,7 +41,8 @@ class SqlMediaRepository:
     def for_moderation(self, media_id: UUID) -> MediaRecord | None:
         row = self._conn.execute(
             text("""SELECT o.id, o.bucket, o.object_key, o.moderation_status,
-                           d.id AS d_id, d.bucket AS d_bucket, d.object_key AS d_key
+                           d.id AS d_id, d.bucket AS d_bucket, d.object_key AS d_key,
+                           d.blur_regions AS d_blur
                     FROM media.media_objects o
                     LEFT JOIN media.media_objects d
                       ON d.parent_id = o.id AND d.kind = 'PUBLIC_DERIVATIVE'
@@ -51,7 +54,10 @@ class SqlMediaRepository:
         if row is None:
             return None
         derivative = (row.d_id, row.d_bucket, row.d_key) if row.d_id else None
-        return MediaRecord(row.id, row.bucket, row.object_key, row.moderation_status, derivative)
+        blur = tuple(BlurRegion(*r) for r in row.d_blur or ())
+        return MediaRecord(
+            row.id, row.bucket, row.object_key, row.moderation_status, derivative, blur
+        )
 
     def set_moderation(self, media_id: UUID, status: str, actor_id: UUID, now: datetime) -> None:
         self._conn.execute(
@@ -70,14 +76,16 @@ class SqlMediaRepository:
         image: SanitizedImage,
         actor_id: UUID,
         now: datetime,
+        blur: Sequence[BlurRegion] = (),
     ) -> None:
         self._conn.execute(
             text("""INSERT INTO media.media_objects
                       (id, kind, parent_id, bucket, object_key, mime_type, size_bytes, width,
                        height, sha256, phash, visibility, moderation_status, moderated_by,
-                       moderated_at, uploaded_at)
+                       moderated_at, uploaded_at, blur_regions)
                     VALUES (:id, 'PUBLIC_DERIVATIVE', :parent, :bucket, :key, :mime, :size, :w,
-                            :h, :sha, :phash, 'PUBLIC', 'APPROVED', :by, :now, :now)"""),
+                            :h, :sha, :phash, 'PUBLIC', 'APPROVED', :by, :now, :now,
+                            CAST(:blur AS jsonb))"""),
             {
                 "id": derivative_id,
                 "parent": parent_id,
@@ -91,6 +99,7 @@ class SqlMediaRepository:
                 "phash": image.phash,
                 "by": actor_id,
                 "now": now,
+                "blur": json.dumps([[r.x, r.y, r.w, r.h] for r in blur]),
             },
         )
 

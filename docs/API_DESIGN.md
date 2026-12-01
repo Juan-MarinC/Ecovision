@@ -174,7 +174,7 @@ Respuestas: 200 con el reporte actualizado · 409 `INVALID_TRANSITION` · 412 ·
 | Método | Ruta | Permiso | Notas |
 |---|---|---|---|
 | GET | `/media/pending?cursor=` | media:moderate | Cola de fotos pendientes |
-| POST | `/media/{id}/moderation` | media:moderate | `{decision: APPROVE \| REJECT, reason?, blur_regions?: [{x, y, w, h}]}` (fracciones 0-1, máximo 20). Aprobar genera la derivada pública con esas zonas borradas de forma irreversible. Aprobar otra vez una foto ya aprobada, con zonas, reemplaza su derivada. Zonas fuera de la foto o al rechazar → 422 `INVALID_BLUR_REGION` (ADR-0011). |
+| POST | `/media/{id}/moderation` | media:moderate | `{decision: APPROVE \| REJECT, reason?, blur_regions?: [{x, y, w, h}]}` (fracciones 0-1, máximo 20). Aprobar genera la derivada pública con esas zonas borradas de forma irreversible. Aprobar otra vez una foto ya aprobada, con zonas, reemplaza su derivada, que conserva las zonas anteriores y suma las nuevas (nunca destapa lo ya borrado; el máximo cuenta la suma). Zonas fuera de la foto o al rechazar → 422 `INVALID_BLUR_REGION` (ADR-0011). |
 
 ### 3.4 Puntos críticos
 

@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from ecovision.bootstrap.api import create_app
 from ecovision.shared.infrastructure.config import get_settings
@@ -87,6 +87,20 @@ def test_photos_are_public_only_after_approval(
     assert len(new_urls) == 1 and new_urls != urls and anonymous_get(new_urls[0]) == 200
     assert anonymous_get(urls[0]) in (403, 404)  # la versión sin borrar ya no existe
     urls = new_urls
+
+    # Otra republicación con una zona nueva conserva la anterior (nunca destapa lo ya borrado).
+    plate = {"x": 0.6, "y": 0.7, "w": 0.2, "h": 0.08}
+    again = mod.post(url, json={"decision": "APPROVE", "blur_regions": [plate]}, headers=csrf)
+    assert again.status_code == 200, again.text
+    with app_engine.connect() as conn:
+        applied = conn.execute(
+            text("""SELECT blur_regions FROM media.media_objects
+                    WHERE parent_id = :p AND kind = 'PUBLIC_DERIVATIVE'
+                      AND visibility = 'PUBLIC'"""),
+            {"p": media_id},
+        ).scalar_one()
+    assert applied == [[0.1, 0.1, 0.3, 0.2], [0.6, 0.7, 0.2, 0.08]]
+    urls = citizen.get(f"/api/v1/reports/{accepted}").json()["photos"]
 
     # RN-31: un pendiente nunca muestra fotos, aunque estén aprobadas.
     assert moderate(pending_media, "APPROVE") == 200
