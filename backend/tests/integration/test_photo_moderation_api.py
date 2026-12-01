@@ -75,6 +75,19 @@ def test_photos_are_public_only_after_approval(
     point_code = citizen.get(f"/api/v1/reports/{accepted}").json()["critical_point_code"]
     assert citizen.get(f"/api/v1/critical-points/{point_code}").json()["photos"] == urls
 
+    # Volver a publicar con zonas borradas (rostro, placa) reemplaza la versión pública.
+    url = f"/api/v1/admin/media/{media_id}/moderation"
+    zone = {"x": 0.1, "y": 0.1, "w": 0.3, "h": 0.2}
+    outside = {**zone, "x": 0.9}  # se sale de la foto
+    bad = mod.post(url, json={"decision": "APPROVE", "blur_regions": [outside]}, headers=csrf)
+    assert bad.status_code == 422 and bad.json()["code"] == "INVALID_BLUR_REGION"
+    ok = mod.post(url, json={"decision": "APPROVE", "blur_regions": [zone]}, headers=csrf)
+    assert ok.status_code == 200, ok.text
+    new_urls = citizen.get(f"/api/v1/reports/{accepted}").json()["photos"]
+    assert len(new_urls) == 1 and new_urls != urls and anonymous_get(new_urls[0]) == 200
+    assert anonymous_get(urls[0]) in (403, 404)  # la versión sin borrar ya no existe
+    urls = new_urls
+
     # RN-31: un pendiente nunca muestra fotos, aunque estén aprobadas.
     assert moderate(pending_media, "APPROVE") == 200
     assert citizen.get(f"/api/v1/reports/{pending}").json()["photos"] == []

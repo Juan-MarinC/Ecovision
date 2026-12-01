@@ -56,7 +56,7 @@ Detalladas en `ARCHITECTURE.md` §9 y ADR-0011. En resumen: reportes sin registr
 
 **Procedimientos que hay que documentar antes del lanzamiento:**
 1. Atención de consultas y reclamos de titulares, dentro de los plazos legales que confirme la revisión legal.
-2. Solicitud de retirar una foto en la que aparece una persona (desenfoque o eliminación).
+2. Solicitud de retirar una foto en la que aparece una persona (desenfoque o eliminación). Herramienta lista: «Desenfocar y volver a publicar» en el panel reemplaza la versión pública; «Retirar publicación» la quita (ADR-0011). Falta documentar el procedimiento y sus plazos.
 3. Gestión de incidentes de seguridad y comunicación a la SIC y a los titulares cuando proceda.
 4. Contratos de transmisión con los encargados (proveedor de hosting y de almacenamiento).
 5. Evaluación de la transferencia o transmisión internacional según el país del hosting.

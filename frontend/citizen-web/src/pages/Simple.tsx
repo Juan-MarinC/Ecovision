@@ -1,3 +1,4 @@
+import { ReportLookupForm } from "../components/ReportLookupForm";
 import { Alert, Heading, LinkButton } from "../components/ui";
 
 /** RN-32: un animal muerto no es un residuo; puede ser la mascota de un vecino. Solo se orienta:
@@ -28,8 +29,19 @@ export function DeadAnimal() {
 export function NotFound() {
   return (
     <div className="space-y-5">
-      <Heading>No encontramos esta página</Heading>
-      <LinkButton to="/inicio">Volver al inicio</LinkButton>
+      <Heading lead="Puede que el enlace esté incompleto o que la página ya no exista.">No encontramos esta página</Heading>
+      <LinkButton to="/" variant="primary">Ir a la portada</LinkButton>
+    </div>
+  );
+}
+
+/** «Mi reporte»: consultar un reporte con el código que se recibe al enviarlo. */
+export function Consult() {
+  return (
+    <div className="space-y-8">
+      <ReportLookupForm title="Mira cómo va tu reporte" level={1} />
+      <p className="note">¿Perdiste el código? Sin cuenta no podemos recuperarlo, pero puedes buscar el lugar en el mapa del barrio.</p>
+      <LinkButton to="/mapa">Buscar en el mapa</LinkButton>
     </div>
   );
 }

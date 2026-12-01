@@ -145,7 +145,7 @@ Todas requieren sesión. Entre corchetes, el permiso necesario. El alcance terri
 | POST | `/auth/mfa/confirm` | `{code}` → 204 y activa el TOTP; 422 si el código no coincide. |
 | POST | `/auth/logout` | ✅ 204. Exige la cabecera `X-CSRF-Token` (si falta, 403 `CSRF_FAILED`) y revoca la sesión en el servidor. |
 | GET | `/auth/me` | ✅ `{id, email, roles:[{role, territory_id, organization_id}]}`. 401 `NOT_AUTHENTICATED` sin sesión válida. |
-| POST | `/auth/password` | Cambio de contraseña: `{current_password, new_password}` (mínimo 12 caracteres, comprobación contra una lista de contraseñas comunes) |
+| POST | `/auth/password` | ✅ Cambio de la propia contraseña: `{current_password, new_password}` → 204. Mínimo 12 caracteres, sin el usuario del correo y fuera de la lista de comunes (`WEAK_PASSWORD`). Una actual errónea → 422 `INVALID_CURRENT_PASSWORD` y cuenta para el bloqueo (5 → bloqueo y cierre de sesiones). Cierra las demás sesiones. Con una contraseña temporal, la sesión solo puede usar `/auth/me`, `/auth/logout`, `/auth/password` y `/auth/mfa/*`; el resto responde 403 `PASSWORD_CHANGE_REQUIRED`. |
 
 ### 3.2 Reportes y moderación
 
@@ -174,7 +174,7 @@ Respuestas: 200 con el reporte actualizado · 409 `INVALID_TRANSITION` · 412 ·
 | Método | Ruta | Permiso | Notas |
 |---|---|---|---|
 | GET | `/media/pending?cursor=` | media:moderate | Cola de fotos pendientes |
-| POST | `/media/{id}/moderation` | media:moderate | `{decision: APPROVE \| REJECT, reason?}`. Aprobar genera la derivada pública. El desenfoque manual se hará en el MVP (herramienta por definir) o en una fase posterior. |
+| POST | `/media/{id}/moderation` | media:moderate | `{decision: APPROVE \| REJECT, reason?, blur_regions?: [{x, y, w, h}]}` (fracciones 0-1, máximo 20). Aprobar genera la derivada pública con esas zonas borradas de forma irreversible. Aprobar otra vez una foto ya aprobada, con zonas, reemplaza su derivada. Zonas fuera de la foto o al rechazar → 422 `INVALID_BLUR_REGION` (ADR-0011). |
 
 ### 3.4 Puntos críticos
 
@@ -200,7 +200,8 @@ Respuestas: 200 con el reporte actualizado · 409 `INVALID_TRANSITION` · 412 ·
 
 | Método | Ruta | Permiso |
 |---|---|---|
-| GET/POST | `/users`, PATCH `/users/{id}` (estado), POST `/users/{id}/roles`, DELETE `/users/{id}/roles/{assignment_id}` | user:manage (ADMIN) |
+| ✅ GET/POST | `/users` (POST `{email, display_name?, role, territory_id?, organization_id?}` → 201 `{id, temporary_password}`, `Cache-Control: no-store`), PATCH `/users/{id}` (`{status: ACTIVE \| DISABLED}`; desactivar cierra sus sesiones), POST `/users/{id}/roles`, DELETE `/users/{id}/roles/{assignment_id}`, POST `/users/{id}/password-reset` (→ otra temporal y cierre de sesiones). Nadie se desactiva, se quita el rol ADMIN ni restablece su propia contraseña, y siempre queda un ADMIN activo (409 `STAFF_CHANGE_NOT_ALLOWED`) | user:manage (ADMIN) |
+| ✅ GET | `/territories` (comunas y barrios vigentes, para elegir el alcance de un rol) | user:manage (ADMIN) |
 | GET/POST/PATCH | `/organizations` | org:manage |
 | GET | `/territories?level=&parent_id=` · PATCH `/territories/{id}` (`reporting_enabled`) | territory:manage |
 | GET | `/data-sources` | territory:read |

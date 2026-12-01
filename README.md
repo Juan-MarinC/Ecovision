@@ -34,6 +34,8 @@ Primer administrador (la contraseña se pide por teclado; nunca va como argument
 .venv/Scripts/python -m ecovision.bootstrap.cli create-admin --email tu-correo@ejemplo.org
 ```
 
+El resto del personal (moderadores, analistas y otros administradores) se crea desde el panel, en «Personal»: el servidor genera una contraseña temporal que la persona cambia al entrar.
+
 Buckets (fotos privadas y teselas públicas), mapa base y worker del outbox:
 
 ```bash

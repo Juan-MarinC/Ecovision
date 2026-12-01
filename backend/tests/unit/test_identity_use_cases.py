@@ -66,9 +66,23 @@ class FakeUsers:
         return next((u for u in self.by_id.values() if u.email == email.value), None)
 
     def add(
-        self, user_id: UUID, email: Email, password_hash: str, name: str | None, now: datetime
+        self,
+        user_id: UUID,
+        email: Email,
+        password_hash: str,
+        name: str | None,
+        now: datetime,
+        change_required: bool = False,
     ) -> None:
-        self.by_id[user_id] = StaffUserRecord(user_id, email.value, password_hash, True, 0, None)
+        self.by_id[user_id] = StaffUserRecord(
+            user_id,
+            email.value,
+            password_hash,
+            True,
+            0,
+            None,
+            password_change_required=change_required,
+        )
 
     def record_login_failure(
         self, user_id: UUID, failures: int, locked_until: datetime | None
@@ -181,7 +195,7 @@ def test_authenticate_requires_csrf_only_for_mutations(env: dict[str, Any]) -> N
     result = login(env).execute("ana@example.org", PASSWORD, None, None)
     auth = authenticate(env)
     # Ana es ADMIN sin TOTP: aquí solo pasa donde se permite el alta del segundo factor.
-    enrol = {"allow_mfa_enrollment": True}
+    enrol = {"allow_account_setup": True}
     assert (
         auth.execute(result.session_token, None, mutating=False, **enrol).principal.email
         == "ana@example.org"

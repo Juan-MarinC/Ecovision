@@ -37,8 +37,8 @@ describe("portada", () => {
     render(<Home />);
     const nav = screen.getByRole("navigation", { name: "Acciones principales" });
     expect(nav).toHaveTextContent("Reportar basura");
-    expect(nav).toHaveTextContent("Ver mapa ambiental");
-    expect(nav).toHaveTextContent("Ayudar a mi comunidad");
+    expect(nav).toHaveTextContent("Ver el mapa del barrio");
+    expect(nav).toHaveTextContent("Confirmar lugares");
   });
 });
 

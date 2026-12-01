@@ -24,8 +24,9 @@ export default defineConfig({
         lang: "es-CO",
         start_url: "/inicio",
         display: "standalone",
-        background_color: "#ffffff",
-        theme_color: "#f6f7f4",
+        // Guayacán: arranque y barra del navegador oscuros, como el portal (sin destello blanco al abrir la app).
+        background_color: "#13211d",
+        theme_color: "#0b1512",
         icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
       workbox: {

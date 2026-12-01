@@ -19,6 +19,7 @@ from ecovision.modules.identity.domain.model import (
     InvalidEmail,
     LockoutPolicy,
     NotAuthenticated,
+    PasswordChangeRequired,
     Principal,
     RoleAssignment,
     SessionPolicy,
@@ -49,6 +50,7 @@ class AuthenticatedSession:
     session_id: UUID
     principal: Principal
     mfa_enabled: bool = False
+    password_change_required: bool = False  # contraseña temporal: solo puede cambiarla
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,13 +74,16 @@ class CreateStaffUser:
         display_name: str | None,
         assignment: RoleAssignment,
         granted_by: UUID | None = None,
+        require_change: bool = False,
     ) -> UUID:
         parsed = Email(email)
         validate_new_password(password, parsed)
         if self.users.by_email(parsed) is not None:
             raise EmailAlreadyRegistered("Ya existe un usuario con ese correo")
         now, user_id = self.clock.now(), new_id()
-        self.users.add(user_id, parsed, self.hasher.hash(password), display_name, now)
+        self.users.add(
+            user_id, parsed, self.hasher.hash(password), display_name, now, require_change
+        )
         self.users.add_assignment(user_id, assignment, granted_by, now)
         self.audit.record(
             action="USER_CREATED",
@@ -187,7 +192,9 @@ class Login:
             ip_hash=ip_hash,
         )
         principal = Principal(user.id, user.email, self.users.active_assignments(user.id))
-        session = AuthenticatedSession(session_id, principal, user.mfa_secret_enc is not None)
+        session = AuthenticatedSession(
+            session_id, principal, user.mfa_secret_enc is not None, user.password_change_required
+        )
         return LoginResult(session_token, csrf_token, session)
 
     def _check_totp(
@@ -225,7 +232,9 @@ class Login:
 
 @dataclass
 class Authenticate:
-    """Valida la cookie de sesión y, en métodos que modifican datos, el token CSRF."""
+    """Valida la cookie de sesión y, en métodos que modifican datos, el token CSRF. Sin la
+    configuración de la cuenta completa (contraseña temporal sin cambiar, ADMIN sin TOTP), la
+    sesión solo pasa donde `allow_account_setup`: /me, salir, cambiar la contraseña y alta TOTP."""
 
     sessions: SessionRepository
     users: StaffUserRepository
@@ -237,7 +246,7 @@ class Authenticate:
         session_token: str | None,
         csrf_token: str | None,
         mutating: bool,
-        allow_mfa_enrollment: bool = False,
+        allow_account_setup: bool = False,
     ) -> AuthenticatedSession:
         if not session_token:
             raise NotAuthenticated("Inicia sesión para continuar")
@@ -262,13 +271,14 @@ class Authenticate:
         principal = Principal(
             record.user_id, record.email, self.users.active_assignments(record.user_id)
         )
-        if (
-            not record.mfa_verified
-            and mfa_required(principal.assignments)
-            and not allow_mfa_enrollment
-        ):
-            raise MfaEnrollmentRequired("Configura el segundo factor (TOTP) antes de continuar")
-        return AuthenticatedSession(record.id, principal, record.mfa_verified)
+        if not allow_account_setup:
+            if record.password_change_required:
+                raise PasswordChangeRequired("Cambia la contraseña temporal antes de continuar")
+            if not record.mfa_verified and mfa_required(principal.assignments):
+                raise MfaEnrollmentRequired("Configura el segundo factor (TOTP) antes de continuar")
+        return AuthenticatedSession(
+            record.id, principal, record.mfa_verified, record.password_change_required
+        )
 
 
 @dataclass

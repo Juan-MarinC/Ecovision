@@ -32,7 +32,7 @@ class IdentityGateway(Protocol):
         session_token: str | None,
         csrf_token: str | None,
         mutating: bool,
-        allow_mfa_enrollment: bool = False,
+        allow_account_setup: bool = False,
     ) -> AuthenticatedSession: ...
 
     def start_mfa(self, session: AuthenticatedSession) -> MfaSetup: ...
@@ -40,6 +40,8 @@ class IdentityGateway(Protocol):
     def confirm_mfa(self, session: AuthenticatedSession, code: str) -> None: ...
 
     def logout(self, session: AuthenticatedSession) -> None: ...
+
+    def change_password(self, session: AuthenticatedSession, current: str, new: str) -> None: ...
 
 
 class LoginIn(BaseModel):
@@ -57,6 +59,11 @@ class MfaConfirmIn(BaseModel):
     code: str = Field(min_length=6, max_length=12)
 
 
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(max_length=128)
+
+
 class AssignmentOut(BaseModel):
     role: str
     territory_id: UUID | None
@@ -69,6 +76,7 @@ class MeOut(BaseModel):
     roles: list[AssignmentOut]
     mfa_enabled: bool
     mfa_required: bool  # ADR-0008: obligatorio para ADMIN
+    password_change_required: bool  # entró con una contraseña temporal
 
 
 class LoginOut(BaseModel):
@@ -89,14 +97,16 @@ def _me(session: AuthenticatedSession) -> MeOut:
         ],
         mfa_enabled=session.mfa_enabled,
         mfa_required=mfa_required(p.assignments),
+        password_change_required=session.password_change_required,
     )
 
 
 def session_dependency(
-    gateway: IdentityGateway, allow_mfa_enrollment: bool = False
+    gateway: IdentityGateway, allow_account_setup: bool = False
 ) -> Callable[..., AuthenticatedSession]:
     """Dependencia reutilizable por los routers del panel: exige sesión y CSRF en mutaciones.
-    Un ADMIN sin segundo factor solo pasa donde `allow_mfa_enrollment` (alta, /me, salir)."""
+    Con la cuenta sin configurar (contraseña temporal, ADMIN sin TOTP) solo se pasa donde
+    `allow_account_setup`: /me, salir, cambiar la contraseña y el alta del segundo factor."""
 
     def current_session(
         request: Request,
@@ -104,15 +114,15 @@ def session_dependency(
         x_csrf_token: Annotated[str | None, Header()] = None,
     ) -> AuthenticatedSession:
         mutating = request.method not in SAFE_METHODS
-        return gateway.authenticate(ev_session, x_csrf_token, mutating, allow_mfa_enrollment)
+        return gateway.authenticate(ev_session, x_csrf_token, mutating, allow_account_setup)
 
     return current_session
 
 
 def build_router(gateway: IdentityGateway, cookie_secure: bool) -> APIRouter:
     router = APIRouter(prefix="/api/v1/admin/auth", tags=["admin-auth"])
-    # Este router solo ofrece lo necesario para entrar y configurar el segundo factor.
-    current_session = session_dependency(gateway, allow_mfa_enrollment=True)
+    # Este router solo ofrece lo necesario para entrar y dejar la cuenta configurada.
+    current_session = session_dependency(gateway, allow_account_setup=True)
     Session = Annotated[AuthenticatedSession, Depends(current_session)]
 
     @router.post("/login", response_model=LoginOut)
@@ -155,5 +165,10 @@ def build_router(gateway: IdentityGateway, cookie_secure: bool) -> APIRouter:
     @router.post("/mfa/confirm", status_code=204)
     def mfa_confirm(session: Session, body: MfaConfirmIn) -> None:
         gateway.confirm_mfa(session, body.code)
+
+    @router.post("/password", status_code=204)
+    def change_password(session: Session, body: PasswordChangeIn) -> None:
+        """Mínimo 12 caracteres y fuera de la lista de comunes. Cierra las demás sesiones."""
+        gateway.change_password(session, body.current_password, body.new_password)
 
     return router

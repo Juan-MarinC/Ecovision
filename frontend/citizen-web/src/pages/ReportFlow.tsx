@@ -1,7 +1,7 @@
 import { Icon } from "../components/icons";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ApiError, type Category, getCategories, OFFLINE, submitReport, type SubmitResult } from "../api";
-import { Alert, Button, Heading, LIFT, LinkButton } from "../components/ui";
+import { Alert, Button, Heading, LinkButton } from "../components/ui";
 import { clearDraft, type Draft, emptyDraft, loadDraft, saveDraft } from "../draft";
 import { compressPhoto } from "../photo";
 
@@ -44,13 +44,14 @@ export function ReportFlow() {
   if (done) return <Done result={done} />;
   if (pending)
     return (
-      <div className="space-y-4">
-        <Heading>Tienes un reporte sin terminar</Heading>
-        <p className="text-lg">Guardamos lo que llevabas en este teléfono.</p>
-        <Button onClick={() => (setDraft(pending), setPending(null))}>Continuar mi reporte</Button>
-        <Button variant="secondary" onClick={() => (void clearDraft(), setDraft(emptyDraft()), setPending(null))}>
-          Empezar uno nuevo
-        </Button>
+      <div>
+        <Heading lead="Guardamos lo que llevabas en este teléfono. Puedes seguir donde lo dejaste.">Tienes un reporte sin terminar</Heading>
+        <div className="actions">
+          <Button onClick={() => (setDraft(pending), setPending(null))}>Continuar mi reporte</Button>
+          <Button variant="secondary" onClick={() => (void clearDraft(), setDraft(emptyDraft()), setPending(null))}>
+            Empezar uno nuevo
+          </Button>
+        </div>
       </div>
     );
   if (!draft) return <p role="status">Cargando…</p>;
@@ -117,29 +118,23 @@ export function ReportFlow() {
 
 function CategoryStep({ categories, onPick }: { categories: Category[]; onPick: (c: Category) => void }) {
   return (
-    <section className="space-y-4">
-      <Heading step={1}>¿Qué encontraste?</Heading>
-      <ul className="space-y-3">
+    <section>
+      <Heading step={1} lead="Elige lo que más se parezca. Lo revisamos antes de publicarlo.">¿Qué encontraste?</Heading>
+      <ul className="option-list">
         {categories.map((c) => (
           <li key={c.code}>
-            <button
-              type="button"
-              onClick={() => onPick(c)}
-              // Con A++ en móvil el icono va encima: al lado, el texto quedaba en ~140 px y desbordaba.
-              className={`flex min-h-16 w-full items-center gap-4 rounded-md max-sm:[html[data-text=xl]_&]:flex-col max-sm:[html[data-text=xl]_&]:items-start border border-brand-200 bg-white p-4 text-left hover:border-brand-800 hover:bg-brand-50 ${LIFT}`}
-            >
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brand-50">
-                <Icon name={c.icon} className="h-6 w-6 text-brand-700" />
-              </span>
+            {/* Con A++ en móvil el icono va encima: al lado, el texto quedaba en ~140 px y desbordaba. */}
+            <button type="button" onClick={() => onPick(c)} className="option max-sm:[html[data-text=xl]_&]:grid-cols-1">
+              <span className="service-row-icon"><Icon name={c.icon} /></span>
               <span className="min-w-0">
-                <span className="block text-xl font-semibold leading-tight text-brand-800">{c.name}</span>
-                <span className="block text-base text-muted">{c.help}</span>
+                <strong>{c.name}</strong>
+                <small>{c.help}</small>
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <LinkButton to="/animal" variant="ghost">¿Encontraste un animal muerto?</LinkButton>
+      <p className="mt-5"><LinkButton to="/animal" variant="ghost" wide={false}>¿Encontraste un animal muerto?</LinkButton></p>
     </section>
   );
 }
@@ -153,14 +148,14 @@ function SafetyStep(props: {
 }) {
   return (
     <section className="space-y-4">
-      <Heading step={1}>Antes de seguir, cuídate</Heading>
+      <Heading step={1} lead="Algunos residuos pueden hacerte daño. Lee esto antes de acercarte.">Antes de seguir, cuídate</Heading>
       {/* RN-27 y RN-28: los textos vienen del servidor para corregirlos sin publicar otra versión. */}
       <Alert kind="warning">{props.category.safety_warning}</Alert>
       {props.category.emergency_notice && <Alert kind="info">{props.category.emergency_notice}</Alert>}
       <fieldset className="space-y-2">
         <legend className="text-lg font-semibold">¿Sabes qué es? (opcional)</legend>
         {(props.category.subtypes ?? []).map((s) => (
-          <label key={s} className="flex min-h-12 items-center gap-3 rounded-xl border border-brand-200 bg-white px-3 text-lg">
+          <label key={s} className="flex min-h-12 items-center gap-3 border-b border-line px-1 text-lg">
             <input
               type="radio"
               name="subtipo"
@@ -172,8 +167,10 @@ function SafetyStep(props: {
           </label>
         ))}
       </fieldset>
-      <Button onClick={props.onNext}>Entendido, continuar</Button>
-      <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      <div className="actions">
+        <Button onClick={props.onNext}>Entendido, continuar</Button>
+        <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      </div>
     </section>
   );
 }
@@ -182,6 +179,7 @@ function PhotoStep(props: { photo: Blob | null; onPhoto: (b: Blob) => void; onBa
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -191,31 +189,43 @@ function PhotoStep(props: { photo: Blob | null; onPhoto: (b: Blob) => void; onBa
     return () => URL.revokeObjectURL(u);
   }, [props.photo]);
 
-  const pick = async (file: File | undefined) => {
+  const pick = async (input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    input.value = ""; // permite volver a elegir el mismo archivo
     if (!file) return;
     setBusy(true);
-    props.onPhoto(await compressPhoto(file));
-    setBusy(false);
+    setError(null);
+    try {
+      props.onPhoto(await compressPhoto(file));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <section className="space-y-4">
-      <Heading step={2}>Toma una foto</Heading>
-      <p className="text-lg">La foto ayuda a confirmar el problema. Antes de publicarla la revisamos y no mostramos rostros ni placas.</p>
+      <Heading step={2} lead="La foto ayuda a confirmar el problema. La revisamos antes de publicarla y no mostramos rostros ni placas.">
+        ¿Tienes una foto?
+      </Heading>
       <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1}
-        aria-hidden="true" onChange={(e) => pick(e.target.files?.[0])} />
+        aria-hidden="true" onChange={(e) => pick(e.target)} />
       <input ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,image/*" className="sr-only" tabIndex={-1}
-        aria-hidden="true" onChange={(e) => pick(e.target.files?.[0])} />
+        aria-hidden="true" onChange={(e) => pick(e.target)} />
       <Button onClick={() => camera.current?.click()} disabled={busy}>
         <Icon name="camera" />Tomar foto
       </Button>
       <Button variant="secondary" onClick={() => gallery.current?.click()} disabled={busy}>
-        Elegir una foto de mi teléfono
+        Elegir una foto que ya tengo
       </Button>
       {busy && <p role="status" className="text-lg">Preparando la foto…</p>}
-      {url && <img src={url} alt="Vista previa de la foto que vas a enviar" className="w-full rounded-2xl border border-brand-200" />}
-      <Button onClick={props.onNext} disabled={!props.photo || busy}>Continuar</Button>
-      <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      {error && <Alert>{error}</Alert>}
+      {url && <img src={url} alt="Vista previa de la foto que vas a enviar" className="w-full rounded-xl border border-line" />}
+      <div className="actions">
+        <Button onClick={props.onNext} disabled={!props.photo || busy}>Continuar</Button>
+        <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      </div>
     </section>
   );
 }
@@ -258,14 +268,14 @@ function ConfirmStep(props: {
 
   return (
     <section className="space-y-4" aria-busy={sending}>
-      <Heading step={4}>Revisa y envía</Heading>
-      <dl className="space-y-2 rounded-xl bg-brand-50 p-4 text-lg">
-        <div><dt className="font-semibold">Tipo de problema</dt><dd>{props.category.name}</dd></div>
-        <div><dt className="font-semibold">Foto</dt><dd>Lista</dd></div>
-        <div><dt className="font-semibold">Ubicación</dt><dd>Marcada en el mapa</dd></div>
+      <Heading step={4} lead="Mira que todo esté bien. Puedes volver atrás para cambiar algo.">¿Lo enviamos?</Heading>
+      <dl className="facts">
+        <div><dt>Qué es</dt><dd>{props.category.name}</dd></div>
+        <div><dt>Foto</dt><dd>Lista</dd></div>
+        <div><dt>Lugar</dt><dd>Marcado en el mapa</dd></div>
       </dl>
       <div>
-        <label htmlFor="descripcion" className="block text-lg font-semibold">Comentario (opcional)</label>
+        <label htmlFor="descripcion" className="block font-semibold">¿Algo más que debamos saber? (opcional)</label>
         <textarea
           id="descripcion"
           aria-describedby="descripcion-ayuda"
@@ -273,7 +283,7 @@ function ConfirmStep(props: {
           rows={3}
           value={draft.description}
           onChange={(e) => props.onChange({ description: e.target.value })}
-          className="mt-1 w-full rounded-lg border-2 border-muted p-3 text-lg"
+          className="field mt-2"
         />
         <p id="descripcion-ayuda" className="text-base text-muted">
           {draft.description.length} de {MAX_DESCRIPTION} caracteres. No escribas nombres ni datos personales.
@@ -290,8 +300,10 @@ function ConfirmStep(props: {
         <span>Permito usar mi foto para mejorar la detección automática de basura (opcional, puedo retirarlo).</span>
       </label>
       {error && <Alert>{error}</Alert>}
-      <Button onClick={send} disabled={sending}>{sending ? "Enviando…" : "Enviar reporte"}</Button>
-      <Button variant="secondary" onClick={props.onBack} disabled={sending}>Atrás</Button>
+      <div className="actions">
+        <Button onClick={send} disabled={sending}>{sending ? "Enviando…" : "Enviar reporte"}</Button>
+        <Button variant="secondary" onClick={props.onBack} disabled={sending}>Atrás</Button>
+      </div>
     </section>
   );
 }
@@ -304,13 +316,12 @@ function Done({ result }: { result: SubmitResult }) {
   };
   return (
     <section className="space-y-5">
-      <Heading>¡Gracias! Recibimos tu reporte</Heading>
-      <p className="text-lg">
-        Lugar: {result.territory.neighborhood}, {result.territory.commune}. Estado: <strong>{result.status.label}</strong>.
-      </p>
-      <div className="rounded-2xl border-2 border-dashed border-brand-600 bg-white p-5 text-center">
-        <p className="text-lg">Tu código para consultarlo:</p>
-        <p className="font-mono text-3xl font-bold tracking-wider text-brand-800">{result.public_code}</p>
+      <Heading lead={<>Está en {result.territory.neighborhood}, {result.territory.commune}, con estado <strong>{result.status.label}</strong>.</>}>
+        ¡Gracias! Recibimos tu reporte
+      </Heading>
+      <div className="panel">
+        <p className="font-semibold">Guarda este código para ver en qué va:</p>
+        <p className="mt-1 text-4xl font-extrabold tracking-[0.04em] text-ink tabular-nums">{result.public_code}</p>
       </div>
       <Button onClick={copy}>{copied ? "Código copiado" : "Copiar código"}</Button>
       {copied && <p role="status" className="sr-only">Código copiado</p>}

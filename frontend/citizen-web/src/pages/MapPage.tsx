@@ -1,12 +1,14 @@
-import { Icon } from "../components/icons";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { type ApiError, type Category, type Filters, getCategories, getMapItems, type MapItem } from "../api";
+import { Icon } from "../components/icons";
 import { askPosition, ItemCard } from "../components/items";
 import { Alert, Button, Heading } from "../components/ui";
+import { STATUS_COLORS } from "../status";
 
 const PublicMap = lazy(() => import("../components/PublicMap"));
 
 const STATUSES = [
+  { code: "", label: "Todos", color: "" },
   { code: "PENDING_VERIFICATION", label: "Pendiente de verificación", color: "yellow" },
   { code: "CONFIRMED", label: "Problema confirmado", color: "red" },
   { code: "IN_CLEANUP", label: "En limpieza", color: "blue" },
@@ -14,63 +16,78 @@ const STATUSES = [
   { code: "RESOLVED", label: "Limpieza verificada", color: "green" },
 ];
 
-const SELECT =
-  "ev-select mt-1 min-h-12 w-full min-w-0 rounded-md border-2 border-brand-600 bg-white px-4 pr-12 text-lg font-semibold text-ink shadow-[0_1px_3px_rgb(24_61_50/0.08)] hover:border-brand-800 focus:border-brand-800";
+function useMediaQuery(query: string): boolean {
+  const [match, setMatch] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setMatch(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [query]);
+  return match;
+}
 
-/** Pantalla 3 (UX §4): mapa con filtros sencillos y una vista en lista con lo mismo. */
+/** Pantalla 3 (UX §4): el mapa del barrio con filtros sencillos y una lista con lo mismo (alternativa accesible). */
 export function MapPage() {
   const [view, setView] = useState<"map" | "list">("map");
   const [filters, setFilters] = useState<Filters>({ status: "", category: "" });
   const [categories, setCategories] = useState<Category[]>([]);
+  const wide = useMediaQuery("(min-width: 56rem)");
   useEffect(() => {
     getCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
+  const active = filters.status || filters.category;
 
   return (
-    <div className="space-y-5">
-      <Heading>Mapa ambiental</Heading>
+    <div>
+      <Heading lead="Los lugares que reportaron los vecinos y en qué va cada uno. La ubicación es aproximada para cuidar la privacidad de las viviendas.">
+        Mapa del barrio
+      </Heading>
       <div className="map-layout">
-        <div className="map-controls">
-          <div role="group" aria-label="Forma de ver los lugares" className="grid max-w-sm grid-cols-2 gap-1 rounded-lg border border-brand-200 bg-brand-50 p-1">
+        <div className="grid gap-5">
+          <div role="group" aria-label="Cómo ver los lugares" className="segmented">
             {(["map", "list"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-md text-lg font-semibold motion-safe:transition-colors ${view === v ? "bg-brand-800 text-white" : "text-brand-800 hover:bg-brand-50"}`}
-              >
+              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
                 <Icon name={v === "map" ? "map" : "list"} className="h-5 w-5" />
                 {v === "map" ? "Mapa" : "Lista"}
               </button>
             ))}
           </div>
 
-          <fieldset className="grid gap-3 border-y border-brand-200 py-4 min-[560px]:grid-cols-2 min-[896px]:grid-cols-1">
-            <legend className="sr-only">Filtros</legend>
-            <label className="block text-lg font-semibold">
-              Estado
-              <select className={SELECT} value={filters.status} onChange={(e) => setFilters({ ...filters, status: e.target.value })}>
-                <option value="">Todos</option>
-                {STATUSES.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-lg font-semibold">
-              Tipo de problema
-              <select className={SELECT} value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
-                <option value="">Todos</option>
-                {categories.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </fieldset>
+          {/* En móvil los filtros se pliegan para dar sitio al mapa; en escritorio siempre abiertos (el resumen se oculta). */}
+          <details className="ev-disclosure border-y border-line" open={wide || undefined}>
+            <summary onClick={(e) => wide && e.preventDefault()}>Filtrar{active && " (hay filtros activos)"}</summary>
+            <div className="grid gap-5 pb-5 md:pt-4">
+              <fieldset>
+                <legend className="mb-2 font-semibold">Estado</legend>
+                <div className="chips">
+                  {STATUSES.map((s) => (
+                    <label key={s.code} className="chip">
+                      <input type="radio" name="estado" checked={filters.status === s.code}
+                        onChange={() => setFilters({ ...filters, status: s.code })} />
+                      {s.color && <span aria-hidden="true" className="chip-dot" style={{ backgroundColor: STATUS_COLORS[s.color] }} />}
+                      {s.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="block font-semibold">
+                Qué hay
+                <select className="field ev-select mt-2 font-normal" value={filters.category}
+                  onChange={(e) => setFilters({ ...filters, category: e.target.value })}>
+                  <option value="">Todo tipo de residuo</option>
+                  {categories.map((c) => (
+                    <option key={c.code} value={c.code}>{c.name}</option>
+                  ))}
+                </select>
+              </label>
+              {active && (
+                <button type="button" className="ev-control ev-ghost justify-self-start" onClick={() => setFilters({ status: "", category: "" })}>
+                  Quitar filtros
+                </button>
+              )}
+            </div>
+          </details>
         </div>
         <div className="min-w-0">
           {view === "map" ? (
@@ -80,10 +97,7 @@ export function MapPage() {
           ) : (
             <ItemList filters={filters} />
           )}
-          <p className="mt-3 text-sm text-muted">
-            La ubicación que ves es aproximada para proteger la privacidad de vecinos y viviendas. Un reporte pendiente
-            todavía no ha sido revisado.
-          </p>
+          <p className="note mt-3">Un reporte pendiente todavía no ha sido revisado por el equipo.</p>
         </div>
       </div>
     </div>
@@ -113,7 +127,7 @@ function ItemList({ filters }: { filters: Filters }) {
     });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <Button
         variant="secondary"
         onClick={async () => {
@@ -122,15 +136,15 @@ function ItemList({ filters }: { filters: Filters }) {
           else setError("No pudimos usar tu ubicación. La lista sigue ordenada por fecha.");
         }}
       >
-        <Icon name="pin" />Ordenar por cercanía
+        <Icon name="pin" />Ver primero los más cercanos
       </Button>
       {error && <Alert kind="warning">{error}</Alert>}
       {items === null ? (
-        <p role="status" className="text-lg">Cargando lugares…</p>
+        <p role="status">Cargando lugares…</p>
       ) : items.length === 0 ? (
-        <p className="text-lg">No hay lugares con estos filtros.</p>
+        <p className="panel">No hay lugares con estos filtros. Prueba quitando alguno.</p>
       ) : (
-        <ul aria-label="Lugares" className="space-y-3">
+        <ul aria-label="Lugares" className="grid gap-3">
           {items.map((i) => (
             <ItemCard key={i.code} item={i} />
           ))}
@@ -138,7 +152,7 @@ function ItemList({ filters }: { filters: Filters }) {
       )}
       {cursor && (
         <Button variant="secondary" onClick={more}>
-          Ver más
+          Ver más lugares
         </Button>
       )}
     </div>

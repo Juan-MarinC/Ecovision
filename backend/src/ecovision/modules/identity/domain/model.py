@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
+from ecovision.modules.identity.domain.common_passwords import is_common_password
 from ecovision.shared.kernel import DomainError
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -50,6 +51,26 @@ class EmailAlreadyRegistered(DomainError):
     code = "EMAIL_ALREADY_REGISTERED"
 
 
+class PasswordChangeRequired(DomainError):
+    """La sesión se abrió con una contraseña temporal: solo sirve para cambiarla."""
+
+    code = "PASSWORD_CHANGE_REQUIRED"
+
+
+class InvalidCurrentPassword(DomainError):
+    code = "INVALID_CURRENT_PASSWORD"
+
+
+class StaffChangeNotAllowed(DomainError):
+    """Cambios del personal que dejarían el panel sin control (p. ej., sin ningún ADMIN)."""
+
+    code = "STAFF_CHANGE_NOT_ALLOWED"
+
+
+class StaffMemberNotFound(DomainError):
+    code = "NOT_FOUND"
+
+
 @dataclass(frozen=True, slots=True)
 class Email:
     value: str
@@ -62,7 +83,7 @@ class Email:
 
 
 def validate_new_password(password: str, email: Email) -> None:
-    # shortcut: sin lista de contraseñas filtradas/comunes; añadirla antes del piloto (G4).
+    """Largo, sin el usuario del correo y fuera de la lista de comunes (common_passwords)."""
     if not MIN_PASSWORD_LENGTH <= len(password) <= MAX_PASSWORD_LENGTH:
         raise WeakPassword(
             f"La contraseña debe tener entre {MIN_PASSWORD_LENGTH} y {MAX_PASSWORD_LENGTH}"
@@ -70,6 +91,11 @@ def validate_new_password(password: str, email: Email) -> None:
         )
     if email.value.split("@")[0] in password.lower():
         raise WeakPassword("La contraseña no puede contener el usuario del correo")
+    if is_common_password(password):
+        raise WeakPassword(
+            "Esa contraseña es muy común o fácil de adivinar."
+            " Prueba con una frase de varias palabras"
+        )
 
 
 class Role(StrEnum):

@@ -12,7 +12,7 @@ from ecovision.bootstrap.analytics import SqlAnalyticsGateway
 from ecovision.bootstrap.community import SqlValidationGateway
 from ecovision.bootstrap.errors import install_error_handlers
 from ecovision.bootstrap.field_work import SqlFieldWorkGateway
-from ecovision.bootstrap.identity import SqlIdentityGateway
+from ecovision.bootstrap.identity import SqlIdentityGateway, SqlStaffGateway
 from ecovision.bootstrap.media import SqlMediaModerationGateway
 from ecovision.bootstrap.media import build_router as media_router
 from ecovision.bootstrap.moderation import SqlModerationGateway
@@ -28,6 +28,7 @@ from ecovision.modules.geospatial.infrastructure.postgis_repository import (
 )
 from ecovision.modules.identity.api.router import build_router as identity_router
 from ecovision.modules.identity.api.router import session_dependency
+from ecovision.modules.identity.api.staff_router import build_router as staff_router
 from ecovision.modules.identity.infrastructure.aes_cipher import AesGcmCipher
 from ecovision.modules.identity.infrastructure.argon2_hasher import Argon2Hasher
 from ecovision.modules.interventions.api.admin_router import (
@@ -162,4 +163,5 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
     media = SqlMediaModerationGateway(db, storage, settings.media_public_bucket)
     app.include_router(media_router(media, staff))
     app.include_router(analytics_router(SqlAnalyticsGateway(db), staff))
+    app.include_router(staff_router(SqlStaffGateway(db, Argon2Hasher()), staff))
     return app

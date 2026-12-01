@@ -51,6 +51,10 @@ _KNOWN: dict[str, tuple[int, str]] = {
     "TARGET_NOT_VALIDATABLE": (409, "Este lugar ya no necesita confirmaciones"),
     "ALREADY_VALIDATED_RECENTLY": (429, "Ya confirmaste esto hace poco"),
     "INVALID_VALIDATION": (422, "Revisa tu confirmación"),
+    "INVALID_BLUR_REGION": (422, "Revisa las zonas a desenfocar"),
+    "PASSWORD_CHANGE_REQUIRED": (403, "Cambia la contraseña temporal para continuar"),
+    "INVALID_CURRENT_PASSWORD": (422, "La contraseña actual no es correcta"),
+    "STAFF_CHANGE_NOT_ALLOWED": (409, "Ese cambio no está permitido"),
 }
 
 

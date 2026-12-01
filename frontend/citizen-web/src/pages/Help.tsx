@@ -19,11 +19,9 @@ export function Help() {
 
   return (
     <div className="space-y-5">
-      <Heading>Ayudar a mi comunidad</Heading>
-      <p className="text-lg">
-        Si pasas por alguno de estos lugares, cuéntanos si el problema sigue ahí o si ya lo limpiaron. Así el equipo sabe
-        dónde revisar primero.
-      </p>
+      <Heading lead="Si pasas por alguno de estos lugares, cuéntanos si el problema sigue ahí o si ya lo limpiaron. Así el equipo sabe dónde revisar primero.">
+        Confirma lugares de tu barrio
+      </Heading>
       <Button
         variant="secondary"
         onClick={async () => {
@@ -32,20 +30,18 @@ export function Help() {
           else setError("No pudimos usar tu ubicación. Te mostramos primero los más antiguos.");
         }}
       >
-        <Icon name="pin" />Ver los más cercanos a mí
+        <Icon name="pin" />Ver primero los más cercanos
       </Button>
       {error && <Alert kind="warning">{error}</Alert>}
       {items === null ? (
-        <p role="status" className="text-lg">Buscando lugares…</p>
+        <p role="status">Buscando lugares…</p>
       ) : items.length === 0 ? (
-        <p className="flex items-center gap-4 border-y border-brand-200 bg-brand-50 p-4 text-lg">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center text-brand-700">
-            <Icon name="check" className="h-7 w-7" />
-          </span>
-          Por ahora no hay lugares que necesiten confirmación. ¡Gracias por ayudar!
+        <p className="panel flex items-center gap-4">
+          <Icon name="check" className="h-7 w-7 shrink-0 text-accent" />
+          Por ahora ningún lugar necesita confirmación. Vuelve en unos días.
         </p>
       ) : (
-        <ul aria-label="Lugares que necesitan confirmación" className="space-y-3">
+        <ul aria-label="Lugares que necesitan confirmación" className="grid gap-3">
           {items.map((i) => (
             <ItemCard key={i.code} item={i} action="Confirmar cómo está" />
           ))}

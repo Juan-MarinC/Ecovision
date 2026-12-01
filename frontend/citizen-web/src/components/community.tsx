@@ -1,7 +1,7 @@
 import { Icon } from "./icons";
 import { useRef, useState } from "react";
 import { ApiError, type Community, type Status, validate, type ValidationKind } from "../api";
-import { STATUS_COLORS } from "../status";
+import { NO_STATUS_COLOR, STATUS_COLORS } from "../status";
 import { compressPhoto } from "../photo";
 import { Alert, Button } from "./ui";
 
@@ -11,8 +11,8 @@ export function StatusBadge({ status }: { status: Status }) {
     <span className="inline-flex items-center gap-2 font-bold">
       <span
         aria-hidden="true"
-        className="inline-block h-4 w-4 rounded-full border-2 border-white ring-1 ring-muted"
-        style={{ backgroundColor: STATUS_COLORS[status.color] ?? "#4b5563" }}
+        className="inline-block h-4 w-4 rounded-full border-2 border-page ring-1 ring-muted"
+        style={{ backgroundColor: STATUS_COLORS[status.color] ?? NO_STATUS_COLOR }}
       />
       {status.label}
     </span>
@@ -52,10 +52,11 @@ export function ValidationActions({ kind, code }: { kind: "report" | "critical_p
   };
 
   return (
-    <section aria-labelledby={`ayuda-${code}`} className="space-y-3">
-      <h2 id={`ayuda-${code}`} className="text-xl font-bold">
+    <section aria-labelledby={`ayuda-${code}`} className="panel space-y-3">
+      <h2 id={`ayuda-${code}`} className="text-2xl">
         ¿Pasaste por aquí hace poco?
       </h2>
+      <p className="text-muted">Cuéntanos cómo lo viste. No necesitas cuenta.</p>
       <Button variant="secondary" disabled={busy} onClick={() => send("STILL_PRESENT")}>
         Sí, todavía está ahí
       </Button>
@@ -76,7 +77,12 @@ export function ValidationActions({ kind, code }: { kind: "report" | "critical_p
         onChange={async (e) => {
           const file = e.target.files?.[0];
           e.target.value = "";
-          if (file) await send("PHOTO_ONLY", await compressPhoto(file));
+          if (!file) return;
+          try {
+            await send("PHOTO_ONLY", await compressPhoto(file));
+          } catch (err) {
+            setResult({ kind: "error", text: (err as Error).message });
+          }
         }}
       />
       {result && <Alert kind={result.kind}>{result.text}</Alert>}

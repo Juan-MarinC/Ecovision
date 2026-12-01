@@ -17,7 +17,7 @@ const PLACE = {
   public_location: { lat: 6.305, lon: -75.569 }, first_reported_at: "2026-11-10T12:00:00Z", reports_count: 3, recurrence_count: 1,
   photos: [], validation_summary: { still_present: 2, appears_clean: 0, last_at: "2026-11-18T12:00:00Z" },
   interventions: [{ status: "Terminada", started_at: "2026-11-11T12:00:00Z", completed_at: "2026-11-12T12:00:00Z",
-    organization: "Emvarias", photos_before: [], photos_after: [] }],
+    organization: "Emvarias", photos_before: ["/photos/castilla-calle-960.webp"], photos_after: ["/photos/castilla-calle-960.webp"] }],
   history: [{ at: "2026-11-10T12:00:00Z", label: "Problema confirmado" }, { at: "2026-11-15T12:00:00Z", label: "El problema volvió a aparecer" }],
 };
 
@@ -51,10 +51,16 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
   });
 
   await page.goto("/inicio");
-  await page.getByRole("link", { name: "Ver mapa ambiental" }).click();
-  await expect(page.getByRole("heading", { name: "Mapa ambiental" })).toBeFocused();
+  await page.getByRole("link", { name: /Ver el mapa del barrio/ }).click();
+  await expect(page.getByRole("heading", { name: "Mapa del barrio" })).toBeFocused();
   await expect(page.getByRole("region", { name: /Mapa de lugares reportados/ })).toBeVisible();
   await expectAccessible(page);
+  // Mapa ampliado: ocupa la pantalla, el foco va al botón de cierre y Escape lo devuelve.
+  await page.getByRole("button", { name: "Ampliar mapa" }).click();
+  await expect(page.getByRole("button", { name: "Cerrar mapa ampliado" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Cerrar mapa ampliado" })).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Ampliar mapa" })).toBeFocused();
 
   await page.getByRole("button", { name: "Lista" }).click();
   await expect(page.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
@@ -63,7 +69,9 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
   await expect(list.getByText("Pendiente de verificación")).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByLabel("Estado").selectOption("CONFIRMED");
+  // En móvil los filtros van plegados para dejar sitio al mapa.
+  await page.locator("summary", { hasText: "Filtrar" }).click();
+  await page.getByRole("radio", { name: "Problema confirmado" }).check();
   await expect.poll(() => listRequests.at(-1)).toContain("status=CONFIRMED");
 
   await page.getByRole("link", { name: /Ver detalle: Basura acumulada en Tejelo/ }).first().click();
@@ -72,6 +80,11 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
   await expect(page.getByText("2 vecinos confirmaron que sigue ahí.")).toBeVisible();
   await expect(page.getByText("El problema volvió a aparecer")).toBeVisible();
   await expect(page.getByText(/Terminada, a cargo de Emvarias/)).toBeVisible();
+  // Antes y después: el control nativo se maneja con el teclado.
+  const compare = page.getByRole("slider", { name: /Comparar antes y después/ });
+  await compare.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(compare).toHaveValue("51");
   await expectAccessible(page);
 
   await page.getByRole("button", { name: "Sí, todavía está ahí" }).click();
@@ -83,7 +96,7 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
 test("ayudar a mi comunidad lista lo que necesita confirmación", async ({ page }) => {
   await page.route("**/api/v1/community/needs-verification**", (r) => r.fulfill({ json: { items: [PENDING], next_cursor: null } }));
   await page.goto("/ayudar");
-  await expect(page.getByRole("heading", { name: "Ayudar a mi comunidad" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Confirma lugares de tu barrio" })).toBeFocused();
   const list = page.getByRole("list", { name: "Lugares que necesitan confirmación" });
   await expect(list.getByText("Pendiente de verificación")).toBeVisible();
   await expect(list.getByRole("link", { name: /Confirmar cómo está/ })).toHaveAttribute("href", "/r/EV-7K3M9Q2A");
@@ -98,13 +111,35 @@ test("la presentación explica el proyecto y lleva a la app", async ({ page }) =
   );
   await page.route("**/api/v1/coverage", (r) => r.fulfill({ json: [] }));
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Reportes de basura en Tejelo" })).toBeFocused();
-  await expect(page.getByRole("region", { name: "Cómo reportar en Tejelo" })).toContainText("Toma una foto");
-  await expect(page.getByRole("region", { name: "Qué pasa después de reportar" })).toContainText("Limpieza verificada");
+  await expect(page.getByRole("heading", { level: 1, name: "Si ves basura en la calle, cuéntaselo al barrio." })).toBeFocused();
+  await expect(page.getByRole("region", { name: "Reportar toma un minuto" })).toContainText("Toma una foto");
+  // Los estados como capítulos: cada barra nombra su estado y «Siguiente» avanza.
+  const states = page.getByRole("region", { name: "¿Y después qué pasa?" });
+  await expect(states.getByRole("button", { name: /Limpieza verificada/ })).toBeVisible();
+  await states.getByRole("button", { name: "Siguiente" }).click();
+  await expect(states.getByRole("heading", { name: "Problema confirmado" })).toBeVisible();
   await expect(page.getByText("lugares con el problema activo")).toBeVisible(); // sin jerga (Q-1)
   await expect(page.getByText("Confirmados y aún sin limpieza verificada.")).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole("link", { name: "Entrar a EcoVision" }).click();
+  await page.getByRole("link", { name: "Ver todo lo que puedes hacer" }).click();
   await expect(page).toHaveURL(/\/inicio$/);
   await expect(page.getByRole("navigation", { name: "Acciones principales" })).toBeVisible();
+});
+
+test("la foto de un vecino se ve completa y sin filtros desde la ficha", async ({ page }) => {
+  await page.route("**/api/v1/critical-points/PC-3J8D2W1M", (r) =>
+    r.fulfill({ json: { ...PLACE, photos: ["/photos/castilla-calle-960.webp"] } }),
+  );
+  await page.goto("/lugar/PC-3J8D2W1M");
+  const open = page.getByRole("button", { name: "Ver foto completa" }).first();
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const img = dialog.getByRole("img");
+  await expect(img).toHaveCSS("object-fit", "contain");
+  await expect(img).toHaveCSS("filter", "none");
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
 });

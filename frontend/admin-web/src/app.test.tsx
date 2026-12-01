@@ -124,3 +124,98 @@ describe("segundo factor (ADR-0008)", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ email: "a@b.c", password: "secreto-largo", totp_code: "123456" });
   });
 });
+
+describe("desenfoque de fotos (ADR-0011)", () => {
+  it("las zonas nunca salen de la foto y conservan un tamaño mínimo", async () => {
+    const { nudge, rectFrom } = await import("./BlurEditor");
+    expect(rectFrom({ x: 0.9, y: 0.5 }, { x: 0.2, y: 0.1 })).toEqual({ x: 0.2, y: 0.1, w: 0.7, h: 0.4 });
+    expect(rectFrom({ x: 0.995, y: 0.995 }, { x: 0.995, y: 0.995 })).toEqual({ x: 0.98, y: 0.98, w: 0.02, h: 0.02 });
+    const zone = { x: 0.7, y: 0.7, w: 0.3, h: 0.3 };
+    expect(nudge(zone, 0.05, 0.05, false)).toEqual(zone); // ya toca el borde
+    expect(nudge(zone, 0.05, 0, true)).toEqual(zone); // no crece fuera de la foto
+    expect(nudge(zone, -0.5, 0, true).w).toBe(0.02);
+  });
+
+  it("se marca una zona con el teclado y se aprueba con ella", async () => {
+    const fetchMock = respond([DETAIL], [{ moderation_status: "APPROVED" }], [DETAIL]);
+    render(<ReportDetail id={DETAIL.id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desenfocar zonas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agregar zona" }));
+    const zone = screen.getByRole("button", { name: "Zona 1 de 1" });
+    expect(zone).toHaveFocus();
+    fireEvent.keyDown(zone, { key: "ArrowRight" });
+    fireEvent.keyDown(zone, { key: "ArrowDown", shiftKey: true }); // Mayús: cambia el tamaño
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar y publicar con 1 zona desenfocada" }));
+    expect(await screen.findByText("Foto aprobada con 1 zona desenfocada: ya es pública.")).toBeInTheDocument();
+    const [url, init] = fetchMock.mock.calls[1];
+    expect(url).toBe("/api/v1/admin/media/m1/moderation");
+    expect(JSON.parse(String(init?.body))).toEqual({ decision: "APPROVE", blur_regions: [{ x: 0.41, y: 0.4, w: 0.2, h: 0.21 }] });
+  });
+
+  it("una foto ya publicada solo se vuelve a publicar si hay zonas marcadas", async () => {
+    respond([{ ...DETAIL, photos: [{ ...DETAIL.photos[0], moderation_status: "APPROVED" }] }]);
+    render(<ReportDetail id={DETAIL.id} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desenfocar y volver a publicar" }));
+    expect(screen.getByRole("button", { name: "Volver a publicar con 0 zonas desenfocadas" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar zona" }));
+    expect(screen.getByRole("button", { name: "Volver a publicar con 1 zona desenfocada" })).toBeEnabled();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Zona 1 de 1" }), { key: "Delete" });
+    expect(screen.getByText("Ninguna zona marcada.")).toBeInTheDocument();
+  });
+});
+
+describe("personal (solo ADMIN)", () => {
+  const TERRITORIES = [
+    { id: "c5", level: "COMMUNE", name: "Castilla", parent_id: null },
+    { id: "b0504", level: "NEIGHBORHOOD", name: "Tejelo", parent_id: "c5" },
+  ];
+  const ADMIN = {
+    id: "u1", email: "admin@example.org", display_name: null, status: "ACTIVE", mfa_enabled: true, password_change_required: false,
+    created_at: "2026-11-18T12:00:00Z", last_login_at: null,
+    roles: [{ id: "r1", role: "ADMIN", territory_id: null, territory_name: null, organization_name: null }],
+  };
+
+  it("agrega una moderadora de Tejelo y muestra su contraseña temporal una sola vez", async () => {
+    const { Staff } = await import("./pages/Staff");
+    const created = { ...ADMIN, id: "u2", email: "ana@example.org", password_change_required: true, mfa_enabled: false,
+      roles: [{ id: "r2", role: "MODERATOR", territory_id: "b0504", territory_name: "Tejelo", organization_name: null }] };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/territories")) return new Response(JSON.stringify(TERRITORIES));
+      if (init?.method === "POST") return new Response(JSON.stringify({ id: "u2", temporary_password: "K7QM-2HXP-9RTA-WC4D" }), { status: 201 });
+      return new Response(JSON.stringify(fetchMock.mock.calls.some(([, i]) => i?.method === "POST") ? [ADMIN, created] : [ADMIN]));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Staff me="admin@example.org" />);
+    fireEvent.change(await screen.findByLabelText("Correo"), { target: { value: "ana@example.org" } });
+    await screen.findByRole("option", { name: "Tejelo" });
+    fireEvent.change(screen.getByLabelText("Territorio"), { target: { value: "b0504" } });
+    fireEvent.click(screen.getByRole("button", { name: "Agregar y generar contraseña temporal" }));
+    expect(await screen.findByLabelText("Contraseña temporal")).toHaveTextContent("K7QM-2HXP-9RTA-WC4D");
+    const post = fetchMock.mock.calls.find(([, i]) => i?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ email: "ana@example.org", display_name: null, role: "MODERATOR", territory_id: "b0504" });
+    expect(await screen.findByText("Moderación · Tejelo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ya la entregué" }));
+    expect(screen.queryByLabelText("Contraseña temporal")).not.toBeInTheDocument();
+    // Sobre su propia cuenta no hay acciones que lo dejen fuera.
+    expect(screen.queryByRole("button", { name: /Quitar el rol Administración/ })).not.toBeInTheDocument();
+  });
+
+  it("al entrar con una contraseña temporal pide cambiarla y comprueba que coincidan", async () => {
+    const { PasswordChange } = await import("./pages/PasswordChange");
+    const fetchMock = respond([undefined, 204]);
+    const done = vi.fn();
+    render(<PasswordChange forced onDone={done} />);
+    fireEvent.change(screen.getByLabelText("Contraseña temporal"), { target: { value: "K7QM-2HXP-9RTA-WC4D" } });
+    fireEvent.change(screen.getByLabelText("Contraseña nueva"), { target: { value: "tres gatos bailan en la loma" } });
+    fireEvent.change(screen.getByLabelText("Repite la contraseña nueva"), { target: { value: "otra cosa distinta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect(await screen.findByText("Las dos contraseñas nuevas no coinciden.")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Repite la contraseña nueva"), { target: { value: "tres gatos bailan en la loma" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    await vi.waitFor(() => expect(done).toHaveBeenCalled());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      current_password: "K7QM-2HXP-9RTA-WC4D", new_password: "tres gatos bailan en la loma",
+    });
+  });
+});

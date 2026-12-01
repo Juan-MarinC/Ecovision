@@ -1,0 +1,615 @@
+<title>Laboratorio visual EcoVision</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Laboratorio aislado: NO es código de producción. Rejilla de 12 columnas, asimetría desde 1024 px, columna única debajo. */
+@font-face { font-family: "Work Sans"; src: url("assets/work-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  --font: "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ease-in: cubic-bezier(.2,.7,.2,1); --ease-open: cubic-bezier(.7,0,.2,1);
+  /* Paleta A — Ladrillo y cal (base de tokens; la elegida es Guayacán y se aplica por defecto con data-palette) */
+  --bg: #F3EEE6; --ink: #231A14; --muted: #5E5149; --line: #D9CCB9;
+  --action: #A8431C; --action-hover: #8C3514; --on-action: #FFFFFF;
+  --secondary: #2E5B4F; --on-secondary: #FFFFFF;
+  --surface: #E8DCCB; --dark: #3A1E12; --on-dark: #FFFFFF;
+  --trace: #2E5B4F; --trace-ink: #2E5B4F; --focus: #231A14; --control: #5E5149;
+  --st-pending: #9A6A00; --st-confirmed: #B3261E; --st-cleanup: #1F5FA8; --st-resolved: #2E7D32;
+  color-scheme: light;
+}
+:root[data-palette="ladera"] {
+  --bg: #F6F6F1; --ink: #101722; --muted: #4A5463; --line: #CDD4DE;
+  --action: #1F3D66; --action-hover: #16304F; --on-action: #FFFFFF;
+  --secondary: #1F3D66; --on-secondary: #FFFFFF;
+  --surface: #E3E8EF; --dark: #0F1E33; --on-dark: #FFFFFF;
+  --trace: #F2C230; --trace-ink: #1F3D66; --focus: #101722; --control: #4A5463;
+  --st-pending: #9A6A00; --st-confirmed: #B3261E; --st-cleanup: #1F5FA8; --st-resolved: #2E7D32;
+  color-scheme: light;
+}
+:root[data-palette="guayacan"] {
+  --bg: #13211D; --ink: #EEEBE2; --muted: #B3B9AE; --line: #2F453D;
+  --action: #F48FB1; --action-hover: #F7A8C4; --on-action: #13211D;
+  --secondary: #F2C14E; --on-secondary: #13211D;
+  --surface: #1D2F29; --dark: #0B1512; --on-dark: #EEEBE2;
+  --trace: #F2C14E; --trace-ink: #F2C14E; --focus: #EEEBE2; --control: #6F8279;
+  --st-pending: #E8B931; --st-confirmed: #FF8A80; --st-cleanup: #82B1FF; --st-resolved: #7BD88F;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 18px/1.55 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 64px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin-inline: auto; }
+.num { font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Barra del laboratorio */
+.labbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); }
+.labbar .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; padding-block: 10px; }
+.labbar p { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.palettes { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.palettes legend { float: left; font-size: 14px; font-weight: 600; margin-right: 4px; }
+.palettes label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 2px solid var(--control); border-radius: 4px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.palettes input { accent-color: var(--action); width: 18px; height: 18px; margin: 0; }
+.palettes label:has(input:checked) { border-color: var(--ink); }
+.chip-sw { width: 14px; height: 14px; border-radius: 2px; border: 1px solid var(--ink); }
+
+section.demo { padding-block: 72px 24px; border-bottom: 1px solid var(--line); }
+.demo-head { display: grid; gap: 4px; margin-bottom: 32px; max-width: 62ch; }
+.eyebrow { font-size: 14px; font-weight: 600; color: var(--muted); }
+.demo-head h2 { margin: 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.05; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
+.demo-head p { margin: 0; color: var(--muted); }
+.spec { font-size: 15px; color: var(--muted); margin: 12px 0 0; max-width: 62ch; }
+
+/* 1 · HERO */
+.hero { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; align-items: start; padding-top: 24px; }
+.hero-text { grid-column: 1 / 8; position: relative; z-index: 2; padding-top: 24px; }
+.hero-kicker { font-size: 14px; font-weight: 600; color: var(--muted); margin: 0 0 16px; }
+.hero h1 { margin: 0 0 32px; font-size: clamp(44px, 7vw, 96px); line-height: .95; font-weight: 800; letter-spacing: -.03em; }
+.hero h1 .ln { display: block; position: relative; width: fit-content; }
+.hero h1 .ln::after { content: ""; position: absolute; inset: .02em -.06em; background: var(--action); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.enf { background: var(--action); color: var(--on-action); padding: 0 .12em; }
+.play .hero h1 .ln .t { animation: show 1ms steps(1) both; animation-delay: calc(var(--i) * 90ms + 300ms); }
+.play .hero h1 .ln::after { animation: wipe 600ms var(--ease-open) both; animation-delay: calc(var(--i) * 90ms); }
+@keyframes show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wipe { 0% { transform: scaleX(0); transform-origin: left; } 50% { transform: scaleX(1); transform-origin: left; } 50.01% { transform: scaleX(1); transform-origin: right; } 100% { transform: scaleX(0); transform-origin: right; } }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.hero-photo { grid-column: 8 / 13; margin: 0; position: relative; z-index: 1; margin-bottom: -64px; }
+.hero-photo .frame { position: relative; aspect-ratio: 4 / 5; max-width: 100%; overflow: hidden; background: var(--surface); }
+.hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 38% 50%; display: block; }
+.play .hero-photo img { animation: open 700ms 200ms var(--ease-in) both; }
+@keyframes open { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+.coord { position: absolute; left: 0; bottom: 0; background: var(--bg); color: var(--ink); font-size: 14px; font-weight: 600; padding: 6px 10px; }
+.credit { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.curve { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+.curve path.trazo { fill: none; stroke: var(--trace); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+.curve text { font: 600 15px var(--font); letter-spacing: .02em; fill: var(--trace-ink); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.hero-spacer { height: 88px; }
+
+/* 2 · BOTONES */
+.btn { font: 650 18px/1 var(--font); min-height: 52px; padding: 0 24px; border-radius: 4px; border: 0; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; text-decoration: none; transition: background-color 200ms var(--ease-in), color 200ms var(--ease-in); }
+.btn svg { width: 22px; height: 22px; flex: none; }
+.btn:active { transform: translateY(1px); }
+/* Estilo A — Sello (WEEKENDER adaptado: la etiqueta rueda una vez) */
+.sello { background: var(--action); color: var(--on-action); }
+.sello.outline { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.roll { display: inline-grid; overflow: clip; height: 1.25em; line-height: 1.25em; }
+.roll > span { grid-area: 1 / 1; transition: transform 180ms var(--ease-in); }
+.roll > span + span { transform: translateY(100%); }
+.sello:focus-visible { background: var(--action-hover); }
+.sello:focus-visible .roll > span { transform: translateY(-100%); transition-duration: 220ms; }
+.sello:focus-visible .roll > span + span { transform: translateY(0); }
+.sello.outline:focus-visible { background: var(--surface); }
+@media (hover: hover) and (pointer: fine) {
+  .sello:hover { background: var(--action-hover); }
+  .sello.outline:hover { background: var(--surface); }
+  .sello:hover .roll > span { transform: translateY(-100%); transition-duration: 220ms; }
+  .sello:hover .roll > span + span { transform: translateY(0); }
+}
+/* Estilo B — Trazo y apertura (TABLE: enlace → botón → vista) */
+.bloque { background: var(--action) linear-gradient(var(--action-hover), var(--action-hover)) no-repeat 0 100% / 100% 0; color: var(--on-action); transition: background-size 240ms var(--ease-in); }
+.bloque:focus-visible { background-size: 100% 100%; }
+.apertura { background: transparent linear-gradient(var(--secondary), var(--secondary)) no-repeat 16px calc(100% - 13px) / calc(100% - 32px) 2px; color: var(--secondary); padding: 0 16px;
+  transition: background-size 240ms var(--ease-in), background-position 240ms var(--ease-in), color 160ms var(--ease-in); }
+.apertura:focus-visible { background-size: 100% 100%; background-position: 0 100%; color: var(--on-secondary); }
+@media (hover: hover) and (pointer: fine) {
+  .bloque:hover { background-size: 100% 100%; }
+  .apertura:hover { background-size: 100% 100%; background-position: 0 100%; color: var(--on-secondary); }
+}
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.style-card { border: 1px solid var(--line); padding: 24px; display: grid; gap: 20px; align-content: start; min-width: 0; }
+.style-card h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.style-card .row { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.style-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 15px; }
+.style-card dt { font-weight: 650; }
+.style-card dd { margin: 0; color: var(--muted); }
+.stage { position: relative; min-height: 340px; border: 1px solid var(--line); background: var(--surface); padding: 20px; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+.stage p { margin: 0; max-width: 40ch; }
+.panel { position: absolute; inset: 0; background: var(--dark); color: var(--on-dark); padding: 20px; display: grid; grid-template-rows: auto 1fr; gap: 12px; }
+.panel-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.panel h4 { margin: 0; font-size: 24px; font-weight: 800; }
+.panel .note { font-size: 14px; opacity: .85; margin: 0; }
+.panel svg.map { width: 100%; height: 100%; min-height: 200px; }
+.close { min-height: 48px; padding: 0 16px; border-radius: 4px; border: 2px solid currentColor; background: transparent; color: inherit; font: 650 16px var(--font); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.close svg { width: 20px; height: 20px; transition: transform 200ms var(--ease-in); }
+.close:hover svg, .close:focus-visible svg { transform: rotate(90deg); }
+.common { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; }
+.common > div { border: 1px solid var(--line); padding: 24px; display: grid; gap: 16px; align-content: start; min-width: 0; }
+.common h3 { margin: 0; font-size: 18px; font-weight: 800; }
+.navdemo { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.trazo { position: relative; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 600; }
+.trazo::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 3px; background: var(--action); transform: scaleX(0); transform-origin: left; transition: transform 200ms var(--ease-in); }
+.trazo:hover::after, .trazo:focus-visible::after, .trazo[aria-current="page"]::after { transform: scaleX(1); }
+.inline-link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-thickness 160ms, color 160ms; }
+.inline-link:hover, .inline-link:focus-visible { text-decoration-thickness: 3px; color: var(--action); }
+:root[data-palette="ladrillo"] .inline-link:hover, :root:not([data-palette]) .inline-link:hover { color: var(--action); }
+.iconbtn { min-height: 48px; min-width: 48px; padding: 0 14px; border: 2px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; font: 650 16px var(--font); cursor: pointer; }
+.iconbtn svg { width: 22px; height: 22px; transition: transform 200ms var(--ease-in); }
+.iconbtn:hover .loc, .iconbtn:focus-visible .loc { transform: translateY(2px); }
+.iconbtn:hover, .iconbtn:focus-visible { background: var(--surface); }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 2px; border: 1px solid var(--line); background: var(--surface); font-size: 15px; font-weight: 600; }
+.tag svg { width: 14px; height: 14px; }
+
+/* 3 · GALERÍA */
+.cuaderno { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 24px; }
+.foto { margin: 0; min-width: 0; }
+.foto .marco { padding: 8px; background: var(--surface); border: 1px solid var(--line); }
+.foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.foto .box { overflow: hidden; max-width: 100%; }
+.f1 { grid-column: 1 / 8; } .f1 .box { aspect-ratio: 4 / 3; } .f1 img { object-position: 30% 55%; }
+.f2 { grid-column: 8 / 13; margin-top: 48px; } .f2 .box { aspect-ratio: 1 / 1; } .f2 img { object-position: 82% 40%; }
+.f3 { grid-column: 5 / 11; margin-top: -24px; } .f3 .box { aspect-ratio: 3 / 2; } .f3 img { object-position: 55% 85%; }
+.ficha { font-size: 14px; margin-top: 8px; display: grid; gap: 2px; }
+.ficha b { font-weight: 650; }
+.ficha span { color: var(--muted); }
+.ficha a { color: var(--ink); text-underline-offset: 3px; }
+.reveal-ready .foto.pre .box img { clip-path: inset(0 0 100% 0); }
+.reveal-ready .foto.in .box img { animation: open 600ms var(--ease-in) both; animation-delay: var(--d, 0ms); }
+.honest { margin-top: 24px; padding: 16px; border-left: 4px solid var(--secondary); background: var(--surface); font-size: 15px; max-width: 70ch; }
+.evidencia { margin-top: 40px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: center; border: 1px solid var(--line); padding: 16px; }
+.evidencia .box { aspect-ratio: 16 / 9; overflow: hidden; max-width: 100%; }
+.evidencia img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.evidencia h3 { margin: 0 0 6px; font-size: 22px; font-weight: 800; }
+.evidencia p { margin: 0 0 12px; color: var(--muted); font-size: 16px; }
+dialog.full { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); background: #1A1A1A; color: #FFFFFF; }
+dialog.full::backdrop { background: rgb(0 0 0 / .6); }
+dialog.full .inner { height: 100%; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
+dialog.full img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+dialog.full .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+dialog.full p { margin: 0; font-size: 14px; }
+
+/* 4 · HILO DE LA QUEBRADA */
+.hilo { position: relative; padding-left: 80px; }
+.hilo svg.line { position: absolute; left: 0; top: 0; width: 56px; height: 100%; overflow: visible; }
+.hilo svg.line path { fill: none; stroke-width: 3; stroke-linecap: round; }
+.hilo .base { stroke: var(--line); }
+.hilo .prog { stroke: var(--trace); }
+.parada { min-height: 46vh; position: relative; padding-block: 8px 48px; max-width: 60ch; }
+.parada::before { content: ""; position: absolute; left: -59px; top: 14px; width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--trace); background: var(--bg); transition: background-color 200ms; }
+.parada.ok::before { background: var(--trace); }
+.parada .n { font-size: 14px; font-weight: 600; color: var(--muted); }
+.parada h3 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 48px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.parada p { margin: 0; }
+.hilo-bar { display: none; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 66px); height: 3px; background: var(--line); margin-bottom: 24px; z-index: 5; }
+.hilo-bar span { display: block; height: 100%; background: var(--trace); transform-origin: left; transform: scaleX(0); }
+
+/* 5 · TIPOGRAFÍA */
+.specimen { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.specimen .r { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: baseline; padding-block: 14px; border-bottom: 1px solid var(--line); }
+.specimen .r > span:first-child { font-size: 14px; color: var(--muted); }
+.specimen .r > span:last-child { overflow-wrap: anywhere; }
+.s96 { font-size: clamp(44px, 7vw, 96px); font-weight: 800; letter-spacing: -.03em; line-height: .95; }
+.s72 { font-size: clamp(36px, 5.5vw, 72px); font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.s48 { font-size: clamp(30px, 4vw, 48px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.s32 { font-size: 32px; font-weight: 700; letter-spacing: -.01em; line-height: 1.1; }
+.s24 { font-size: 24px; font-weight: 650; }
+.s18 { font-size: 18px; }
+.s14 { font-size: 14px; font-weight: 600; }
+.hello { margin-top: 48px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
+.hello form { border: 1px solid var(--line); padding: 24px; display: grid; gap: 24px; min-width: 0; }
+.hello fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.hello legend { font-size: clamp(30px, 4vw, 40px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; padding: 0; margin-bottom: 8px; overflow: clip; }
+.hello legend > span { display: block; }
+.hello .rise legend > span { animation: rise 600ms var(--ease-in) both; }
+@keyframes rise { from { transform: translateY(105%); } to { transform: translateY(0); } }
+.hello .hint { margin: 0; color: var(--muted); font-size: 16px; }
+.opt { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 16px; border: 2px solid var(--control); border-radius: 4px; cursor: pointer; font-weight: 600; background: var(--bg); }
+.opt input { width: 22px; height: 22px; accent-color: var(--action); margin: 0; flex: none; }
+.opt:has(input:checked) { border: 3px solid var(--action); padding-left: 15px; }
+.opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.stepnav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stepnav .count { font-size: 15px; font-weight: 600; color: var(--muted); }
+.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--control); }
+.ghost:hover, .ghost:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+.demo-msg { margin: 0; font-size: 15px; font-weight: 600; }
+footer.lab { padding-top: 32px; font-size: 14px; color: var(--muted); }
+footer.lab p { max-width: 80ch; }
+
+@media (max-width: 1023px) {
+  .labbar { position: static; }
+  .hilo-bar { top: env(safe-area-inset-top, 0px); }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; }
+  .hero-photo { grid-column: 1; grid-row: 1; margin: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); }
+  .hero-photo .frame { aspect-ratio: auto; height: 52svh; }
+  .curve { inset: 0 auto auto calc(-1 * max(16px, env(safe-area-inset-left, 0px))); width: calc(100% + 32px); height: 52svh; }
+  .hero-photo .credit { padding-inline: 16px; }
+  .hero-text { grid-column: 1; grid-row: 2; background: var(--bg); margin-top: -32px; padding: 20px 0 0; }
+  .hero-text::before { content: ""; position: absolute; inset: 0 calc(-1 * max(16px, env(safe-area-inset-right, 0px))) auto calc(-1 * max(16px, env(safe-area-inset-left, 0px))); height: 100%; background: var(--bg); z-index: -1; }
+  .hero-actions { flex-direction: column; align-items: stretch; }
+  .hero-actions .btn { justify-content: center; }
+  .hero-spacer { height: 32px; }
+  .compare, .evidencia, .hello { grid-template-columns: minmax(0, 1fr); }
+  .cuaderno { grid-template-columns: minmax(0, 1fr); }
+  .f1, .f2, .f3 { grid-column: 1; margin-top: 0; }
+  .f2 { width: 86%; justify-self: end; } .f3 { width: 86%; }
+  .hilo { padding-left: 0; } .hilo svg.line { display: none; } .parada::before { display: none; } .hilo-bar { display: block; }
+  .specimen .r { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .hero h1 .ln::after { display: none; }
+  html { scroll-behavior: auto; }
+}
+</style>
+
+<header class="labbar">
+  <div class="wrap">
+    <p>Laboratorio visual · propuesta aislada, no es el producto</p>
+    <fieldset class="palettes">
+      <legend>Paleta</legend>
+      <label><input type="radio" name="pal" id="pal-ladrillo" value="ladrillo"><span class="chip-sw" style="background:#A8431C"></span>Ladrillo y cal</label>
+      <label><input type="radio" name="pal" id="pal-ladera" value="ladera"><span class="chip-sw" style="background:#1F3D66"></span>Ladera al atardecer</label>
+      <label><input type="radio" name="pal" id="pal-guayacan" value="guayacan" checked><span class="chip-sw" style="background:#F48FB1"></span>Guayacán</label>
+    </fieldset>
+    <button type="button" class="btn ghost" id="replay" style="min-height:44px;font-size:15px;padding:0 14px">Repetir animación del titular</button>
+  </div>
+</header>
+
+<main>
+<!-- 1 · HERO -->
+<section class="demo" id="hero" aria-labelledby="hero-title" style="padding-top:24px">
+  <div class="wrap">
+    <div class="hero">
+      <div class="hero-text">
+        <p class="hero-kicker num">Castilla · Medellín</p>
+        <h1 id="hero-title"><span class="ln" style="--i:0"><span class="t">Si ves basura</span></span><span class="ln" style="--i:1"><span class="t">en la calle,</span></span><span class="ln" style="--i:2"><span class="t">cuéntaselo</span></span><span class="ln" style="--i:3"><span class="t">al <span class="enf">barrio.</span></span></span></h1>
+        <div class="hero-actions">
+          <a class="btn sello" href="#botones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="roll"><span>Reportar</span><span aria-hidden="true">Reportar</span></span></a>
+          <a class="btn apertura" href="#botones">Explorar el mapa</a>
+        </div>
+      </div>
+      <figure class="hero-photo">
+        <div class="frame">
+          <img src="assets/castilla.webp" alt="Calle de Castilla con casas de ladrillo y montañas al fondo" width="1280" height="960" fetchpriority="high">
+          <span class="coord num">6,29° N · 75,57° O</span>
+        </div>
+        <figcaption class="credit">Foto: José David Román Ramírez · <a href="https://commons.wikimedia.org/wiki/File:CASTILLA,_MEDELLIN_-_panoramio.jpg">CC BY 3.0</a></figcaption>
+      </figure>
+      <svg class="curve" viewBox="0 0 1240 720" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <path id="curva" class="trazo" d="M-60 650 C 60 690, 140 620, 300 600 S 640 500, 820 470 S 1060 180, 1190 110"/>
+        <text><textPath id="curva-texto" href="#curva" startOffset="-20%">la quebrada · la cuadra · el parque · la esquina · tu calle · la quebrada · la cuadra · el parque · la esquina · tu calle ·</textPath></text>
+      </svg>
+    </div>
+    <div class="hero-spacer"></div>
+    <p class="spec">Técnicas: barrido por líneas (MANIFESTO, una vez, &lt; 1,2 s), apertura de la foto y frase sobre la curva (ALPINE) que avanza con el scroll. Coordenadas aproximadas del barrio. Con movimiento reducido todo aparece quieto.</p>
+  </div>
+</section>
+
+<!-- 2 · BOTONES -->
+<section class="demo" id="botones" aria-labelledby="botones-title">
+  <div class="wrap">
+    <div class="demo-head">
+      <span class="eyebrow">Dos estilos de botones</span>
+      <h2 id="botones-title">Sello o apertura</h2>
+      <p>Las mismas acciones del portal con dos sistemas. Pasa el cursor, usa Tab o pulsa.</p>
+    </div>
+    <div class="compare">
+      <div class="style-card">
+        <h3>A · Sello</h3>
+        <div class="row">
+          <button type="button" class="btn sello"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="roll"><span>Reportar</span><span aria-hidden="true">Reportar</span></span></button>
+          <button type="button" class="btn sello outline"><span class="roll"><span>Explorar el mapa</span><span aria-hidden="true">Explorar el mapa</span></span></button>
+        </div>
+        <dl>
+          <dt>Reposo</dt><dd>Bloque sólido o con borde de 2 px, radio de 4 px.</dd>
+          <dt>Hover y foco</dt><dd>La etiqueta sube y entra una copia idéntica (220 ms), una sola vez. El fondo se oscurece un tono.</dd>
+          <dt>Activo</dt><dd>Baja 1 px.</dd>
+          <dt>Origen</dt><dd>WEEKENDER, sin la cinta continua.</dd>
+        </dl>
+      </div>
+      <div class="style-card">
+        <h3>B · Trazo y apertura</h3>
+        <div class="stage" id="stage">
+          <p>El enlace se vuelve botón con el cursor o el foco y, al pulsarlo, se abre hasta convertirse en el mapa.</p>
+          <div class="row">
+            <button type="button" class="btn bloque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Reportar</button>
+            <button type="button" class="btn apertura" id="open-map" aria-controls="map-panel" aria-expanded="false">Explorar el mapa</button>
+          </div>
+          <div class="panel" id="map-panel" role="region" aria-labelledby="map-title" hidden>
+            <div class="panel-top">
+              <div><h4 id="map-title" tabindex="-1">Mapa del barrio</h4><p class="note">Ilustración: no son datos reales.</p></div>
+              <button type="button" class="close" id="close-map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Cerrar</button>
+            </div>
+            <svg class="map" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <g stroke="currentColor" stroke-opacity=".35" stroke-width="6" fill="none"><path d="M0 60h400M0 150h400M90 0v220M230 0v220M330 0v220"/></g>
+              <path d="M-10 200 C 80 170, 140 120, 210 110 S 330 40, 410 20" fill="none" stroke="var(--trace)" stroke-width="4"/>
+              <circle cx="90" cy="60" r="9" fill="none" stroke="var(--st-pending)" stroke-width="4"/>
+              <rect x="222" y="142" width="16" height="16" transform="rotate(45 230 150)" fill="var(--st-confirmed)"/>
+              <path d="M330 51a9 9 0 0 1 0 18z" fill="var(--st-cleanup)"/><circle cx="330" cy="60" r="9" fill="none" stroke="var(--st-cleanup)" stroke-width="3"/>
+            </svg>
+          </div>
+        </div>
+        <dl>
+          <dt>Reposo</dt><dd>Enlace de texto con subrayado de 2 px; la acción principal, en bloque.</dd>
+          <dt>Hover y foco</dt><dd>El subrayado crece hasta ser fondo (240 ms).</dd>
+          <dt>Clic</dt><dd>Apertura desde el botón hasta el panel (420 ms). El foco pasa al título; Escape y Cerrar vuelven al origen.</dd>
+          <dt>Origen</dt><dd>TABLE.</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="common">
+      <div>
+        <h3>Navegación con trazo</h3>
+        <nav class="navdemo" aria-label="Ejemplo de navegación">
+          <a class="trazo" href="#botones" aria-current="page">Mapa del barrio</a>
+          <a class="trazo" href="#galeria">Ayudar</a>
+          <a class="trazo" href="#tipografia">Mi reporte</a>
+        </nav>
+        <p style="margin:0;font-size:15px;color:var(--muted)">La página actual lleva el trazo fijo.</p>
+      </div>
+      <div>
+        <h3>Enlace en el texto y botones con icono</h3>
+        <p style="margin:0">Si el problema es peligroso, <a class="inline-link" href="#hero">llama al 123</a> antes de reportar.</p>
+        <div class="row" style="display:flex;flex-wrap:wrap;gap:12px">
+          <button type="button" class="iconbtn"><svg class="loc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Mi ubicación</button>
+          <button type="button" class="iconbtn close" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <h3>Etiquetas de estado</h3>
+        <div class="tags">
+          <span class="tag"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--st-pending)" stroke-width="2.5"/></svg>Pendiente de verificación</span>
+          <span class="tag"><svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="9" transform="rotate(45 7 7)" fill="var(--st-confirmed)"/></svg>Problema confirmado</span>
+          <span class="tag"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--st-cleanup)" stroke-width="2"/><path d="M7 2a5 5 0 0 1 0 10z" fill="var(--st-cleanup)"/></svg>En limpieza</span>
+          <span class="tag"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="var(--st-resolved)"/></svg>Limpieza verificada</span>
+        </div>
+        <p style="margin:0;font-size:15px;color:var(--muted)">Forma, color y texto: el color nunca va solo.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · GALERÍA -->
+<section class="demo" id="galeria" aria-labelledby="galeria-title">
+  <div class="wrap">
+    <div class="demo-head">
+      <span class="eyebrow">Galería fotográfica</span>
+      <h2 id="galeria-title">Cuaderno de campo</h2>
+      <p>Fotos editoriales con su ficha, como en un cuaderno de salida de campo. Sin carrusel ni efectos de cursor.</p>
+    </div>
+    <div class="cuaderno">
+      <figure class="foto f1"><div class="marco"><div class="box"><img src="assets/castilla.webp" alt="Fachadas de ladrillo en una calle de Castilla" width="1280" height="960" loading="lazy"></div></div>
+        <figcaption class="ficha num"><b><a href="#hilo">Nº 01</a> · Castilla · la calle</b><span>Foto: José David Román Ramírez · CC BY 3.0 · sin fecha</span></figcaption></figure>
+      <figure class="foto f2"><div class="marco"><div class="box"><img src="assets/castilla.webp" alt="Montañas del valle de Aburrá detrás de las casas" width="1280" height="960" loading="lazy"></div></div>
+        <figcaption class="ficha num"><b><a href="#hilo">Nº 02</a> · Castilla · la ladera</b><span>Mismo autor y licencia · otro encuadre</span></figcaption></figure>
+      <figure class="foto f3"><div class="marco"><div class="box"><img src="assets/castilla.webp" alt="Andén y calzada de la calle de Castilla" width="1280" height="960" loading="lazy"></div></div>
+        <figcaption class="ficha num"><b><a href="#hilo">Nº 03</a> · Castilla · el andén</b><span>Mismo autor y licencia · otro encuadre</span></figcaption></figure>
+    </div>
+    <p class="honest">Las tres son encuadres distintos de la única foto con licencia del proyecto. En producción irían fotos del piloto con consentimiento, sin rostros ni placas. El «Nº» enlaza al punto del mapa.</p>
+
+    <div class="evidencia">
+      <div class="box"><img src="assets/castilla.webp" alt="Foto de muestra usada como evidencia de un reporte" width="1280" height="960" loading="lazy"></div>
+      <div>
+        <h3>Encuadre de una evidencia</h3>
+        <p>En las tarjetas la foto se recorta solo para presentarla. La imagen completa, sin filtros, está a un clic.</p>
+        <span class="tag" style="margin-bottom:12px"><svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="var(--st-pending)" stroke-width="2.5"/></svg>Pendiente de verificación</span>
+        <div><button type="button" class="btn apertura" id="open-full" aria-haspopup="dialog">Ver foto completa</button></div>
+      </div>
+    </div>
+    <dialog class="full" id="full" aria-labelledby="full-title">
+      <div class="inner">
+        <div class="top"><h3 id="full-title" style="margin:0;font-size:20px">Foto completa del reporte</h3><button type="button" class="close" id="close-full"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>Cerrar</button></div>
+        <img src="assets/castilla.webp" alt="Foto de muestra completa, sin recortes ni filtros" width="1280" height="960">
+        <p>Foto de muestra: José David Román Ramírez · CC BY 3.0</p>
+      </div>
+    </dialog>
+  </div>
+</section>
+
+<!-- 4 · TRANSICIÓN EDITORIAL -->
+<section class="demo" id="hilo" aria-labelledby="hilo-title">
+  <div class="wrap">
+    <div class="demo-head">
+      <span class="eyebrow">Transición entre secciones</span>
+      <h2 id="hilo-title">El hilo de la quebrada</h2>
+      <p>Baja despacio: la línea se dibuja con el scroll y une las secciones como paradas de un recorrido. Si subes, se deshace.</p>
+    </div>
+    <div class="hilo-bar" aria-hidden="true"><span id="hilo-bar"></span></div>
+    <div class="hilo" id="hilo-box">
+      <svg class="line" aria-hidden="true"><path class="base" id="hilo-base"/><path class="prog" id="hilo-prog"/></svg>
+      <article class="parada"><span class="n num">01</span><h3>Reporta</h3><p>Toma una foto, marca el lugar y envíalo. Recibes un código para seguir el caso.</p></article>
+      <article class="parada"><span class="n num">02</span><h3>Lo revisamos</h3><p>Un moderador comprueba el reporte. Mientras tanto aparece como «Pendiente de verificación».</p></article>
+      <article class="parada"><span class="n num">03</span><h3>Se limpia</h3><p>Cuando una organización interviene, el lugar pasa a «En limpieza» y después a «Limpieza verificada».</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · TIPOGRAFÍA -->
+<section class="demo" id="tipografia" aria-labelledby="tipo-title">
+  <div class="wrap">
+    <div class="demo-head">
+      <span class="eyebrow">Propuesta tipográfica</span>
+      <h2 id="tipo-title">Una familia, tres registros</h2>
+      <p>Work Sans variable: titular de periódico de barrio, texto de lectura cómoda y ficha en cifras tabulares.</p>
+    </div>
+    <div class="specimen">
+      <div class="r"><span class="num">96 · 800</span><span class="s96">El barrio se cuida.</span></div>
+      <div class="r"><span class="num">72 · 800</span><span class="s72">Mapa del barrio</span></div>
+      <div class="r"><span class="num">48 · 800</span><span class="s48">¿Y después qué pasa?</span></div>
+      <div class="r"><span class="num">32 · 700</span><span class="s32">Escombros en la esquina del parque</span></div>
+      <div class="r"><span class="num">24 · 650</span><span class="s24">Reportar toma un minuto</span></div>
+      <div class="r"><span class="num">18 · 400</span><span class="s18">Toma una foto, marca el lugar en el mapa y envía. No necesitas cuenta ni dar tu nombre.</span></div>
+      <div class="r"><span class="num">14 · 600</span><span class="s14 num">Código EV-7K2QM4XA · 6,29° N · 75,57° O · paso 2 de 4</span></div>
+    </div>
+
+    <div class="hello">
+      <div>
+        <h3 style="margin:0 0 8px;font-size:24px;font-weight:800">Reportar como conversación</h3>
+        <p style="margin:0;color:var(--muted)">Una pregunta grande por paso (técnica de HELLO). La pregunta entra con el mismo movimiento de línea de los títulos, no letra a letra, y recibe el foco para el lector de pantalla.</p>
+        <p class="demo-msg" id="demo-msg" role="status" style="margin-top:12px"></p>
+      </div>
+      <form id="hello" novalidate>
+        <fieldset data-step="1"><legend tabindex="-1"><span>¿Qué encontraste?</span></legend>
+          <label class="opt"><input type="radio" name="tipo" id="t1" value="1" checked>Basura acumulada</label>
+          <label class="opt"><input type="radio" name="tipo" id="t2" value="2">Escombros y residuos de construcción</label>
+          <label class="opt"><input type="radio" name="tipo" id="t3" value="3">Muebles y residuos voluminosos</label>
+          <label class="opt"><input type="radio" name="tipo" id="t4" value="4">Residuos peligrosos o especiales</label>
+          <label class="opt"><input type="radio" name="tipo" id="t5" value="5">Otros residuos</label>
+        </fieldset>
+        <fieldset data-step="2" hidden><legend tabindex="-1"><span>¿Tienes una foto?</span></legend>
+          <p class="hint">Que se vea el problema. Evita rostros y placas.</p>
+          <label class="opt"><input type="radio" name="foto" id="f1" value="1" checked>Tomarla ahora</label>
+          <label class="opt"><input type="radio" name="foto" id="f2" value="2">Elegirla de la galería</label>
+        </fieldset>
+        <fieldset data-step="3" hidden><legend tabindex="-1"><span>¿Dónde está?</span></legend>
+          <p class="hint">Usa tu ubicación o mueve el punto en el mapa. Publicamos un lugar aproximado.</p>
+          <div><button type="button" class="iconbtn"><svg class="loc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Usar mi ubicación</button></div>
+        </fieldset>
+        <fieldset data-step="4" hidden><legend tabindex="-1"><span>¿Lo enviamos?</span></legend>
+          <p class="hint">Revisa el tipo, la foto y el lugar. Después recibirás tu código.</p>
+        </fieldset>
+        <div class="stepnav">
+          <button type="button" class="btn ghost" id="back">Atrás</button>
+          <span class="count num" id="count" aria-live="polite">Paso 1 de 4</span>
+          <button type="submit" class="btn sello" id="next"><span class="roll"><span>Seguir</span><span aria-hidden="true">Seguir</span></span></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="lab wrap">
+  <p>Prototipo aislado para comparar la dirección visual de EcoVision Medellín. No usa datos reales ni se conecta a ningún servicio. Técnicas adaptadas de estudios de The Prompts Factory con implementación propia. Foto: «CASTILLA, MEDELLIN», de José David Román Ramírez, CC BY 3.0, reducida y recortada. Tipografía: Work Sans (SIL OFL).</p>
+</footer>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  // Paleta
+  const setPal = (v) => { root.dataset.palette = v; try { localStorage.setItem('ev-pal', v); } catch (e) {} };
+  let saved = null; try { saved = localStorage.getItem('ev-pal'); } catch (e) {}
+  if (saved && document.getElementById('pal-' + saved)) { document.getElementById('pal-' + saved).checked = true; setPal(saved); } else setPal('guayacan');
+  document.querySelectorAll('input[name=pal]').forEach(i => i.addEventListener('change', () => setPal(i.value)));
+
+  // 1 · Barrido del titular, una vez al cargar
+  const play = () => { root.classList.remove('play'); void root.offsetWidth; root.classList.add('play'); };
+  if (!reduce.matches) play();
+  document.getElementById('replay').addEventListener('click', play);
+
+  // Progreso por scroll (un solo listener; cada efecto solo trabaja si su sección está en pantalla)
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const tp = document.getElementById('curva-texto');
+  const hero = document.getElementById('hero');
+  const box = document.getElementById('hilo-box'), base = document.getElementById('hilo-base'), prog = document.getElementById('hilo-prog'), bar = document.getElementById('hilo-bar');
+  const paradas = [...box.querySelectorAll('.parada')];
+  let len = 0;
+  const buildHilo = () => {
+    const h = box.offsetHeight, x = 28;
+    const d = `M${x} 0 C ${x - 22} ${h * .15}, ${x + 22} ${h * .3}, ${x} ${h * .45} S ${x - 22} ${h * .75}, ${x} ${h}`;
+    base.setAttribute('d', d); prog.setAttribute('d', d);
+    len = prog.getTotalLength(); prog.style.strokeDasharray = len;
+  };
+  const visible = new Set();
+  const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? visible.add(e.target) : visible.delete(e.target)));
+  io.observe(hero); io.observe(box);
+  let raf = 0;
+  const update = () => {
+    raf = 0;
+    if (visible.has(hero) && !reduce.matches) {
+      const r = hero.getBoundingClientRect();
+      const p = clamp(-r.top / Math.max(1, r.height * .8));
+      tp.setAttribute('startOffset', (-20 + 40 * p) + '%');
+    }
+    if (visible.has(box)) {
+      const r = box.getBoundingClientRect();
+      const p = reduce.matches ? 1 : clamp((innerHeight * .5 - r.top) / r.height);
+      prog.style.strokeDashoffset = len * (1 - p);
+      bar.style.transform = `scaleX(${p})`;
+      paradas.forEach(el => el.classList.toggle('ok', reduce.matches || innerHeight * .5 >= el.getBoundingClientRect().top));
+    }
+  };
+  const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', () => { buildHilo(); onScroll(); });
+  buildHilo(); update();
+
+  // 3 · Revelado de fotos solo para las que empiezan fuera de pantalla (la página está completa en reposo)
+  if (!reduce.matches) {
+    const fotos = [...document.querySelectorAll('.foto')].filter(f => f.getBoundingClientRect().top > innerHeight);
+    if (fotos.length) {
+      root.classList.add('reveal-ready');
+      fotos.forEach((f, i) => { f.classList.add('pre'); f.style.setProperty('--d', (i * 120) + 'ms'); });
+      const fio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.replace('pre', 'in'); fio.unobserve(e.target); } }), { threshold: .25 });
+      fotos.forEach(f => fio.observe(f));
+    }
+  }
+
+  // Apertura (TABLE): de un rectángulo de origen al rectángulo completo
+  const insetFrom = (from, to) => `inset(${from.top - to.top}px ${to.right - from.right}px ${to.bottom - from.bottom}px ${from.left - to.left}px round 4px)`;
+  const aperture = (el, originEl, opening) => {
+    const dur = reduce.matches ? 0 : 420;
+    const a = insetFrom(originEl.getBoundingClientRect(), el.getBoundingClientRect());
+    const frames = [{ clipPath: a }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }];
+    return el.animate(opening ? frames : frames.reverse(), { duration: dur, easing: 'cubic-bezier(.7,0,.2,1)' }).finished;
+  };
+
+  // Panel del mapa
+  const openMap = document.getElementById('open-map'), panel = document.getElementById('map-panel'), closeMap = document.getElementById('close-map');
+  openMap.addEventListener('click', async () => {
+    panel.hidden = false; openMap.setAttribute('aria-expanded', 'true');
+    document.getElementById('map-title').focus({ preventScroll: true });
+    await aperture(panel, openMap, true);
+  });
+  const doClose = async () => {
+    await aperture(panel, openMap, false);
+    panel.hidden = true; openMap.setAttribute('aria-expanded', 'false'); openMap.focus({ preventScroll: true });
+  };
+  closeMap.addEventListener('click', doClose);
+  panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); doClose(); } });
+
+  // Foto completa (diálogo nativo con la misma apertura)
+  const full = document.getElementById('full'), openFull = document.getElementById('open-full');
+  openFull.addEventListener('click', () => { full.showModal(); aperture(full, openFull, true); });
+  const closeFull = async () => { await aperture(full, openFull, false); full.close(); };
+  document.getElementById('close-full').addEventListener('click', closeFull);
+  full.addEventListener('cancel', e => { e.preventDefault(); closeFull(); });
+  full.addEventListener('close', () => openFull.focus({ preventScroll: true }));
+
+  // 5 · Pasos conversacionales
+  const form = document.getElementById('hello'), steps = [...form.querySelectorAll('fieldset')];
+  const count = document.getElementById('count'), back = document.getElementById('back'), msg = document.getElementById('demo-msg');
+  const nextLabel = form.querySelectorAll('#next .roll span');
+  let cur = 0;
+  const show = (i) => {
+    steps[cur].hidden = true; cur = i; const fs = steps[cur]; fs.hidden = false;
+    form.classList.remove('rise'); void form.offsetWidth; form.classList.add('rise');
+    count.textContent = `Paso ${cur + 1} de ${steps.length}`;
+    back.disabled = cur === 0;
+    nextLabel.forEach(s => s.textContent = cur === steps.length - 1 ? 'Enviar reporte' : 'Seguir');
+    fs.querySelector('legend').focus({ preventScroll: true });
+  };
+  back.disabled = true;
+  back.addEventListener('click', () => { msg.textContent = ''; if (cur > 0) show(cur - 1); });
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    if (cur < steps.length - 1) { msg.textContent = ''; show(cur + 1); }
+    else msg.textContent = 'Es una demostración: no se ha enviado nada.';
+  });
+})();
+</script>

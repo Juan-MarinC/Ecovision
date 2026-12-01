@@ -9,7 +9,7 @@ import { Lookup } from "./pages/Lookup";
 import { MapPage } from "./pages/MapPage";
 import { PlacePage } from "./pages/PlacePage";
 import { ReportFlow } from "./pages/ReportFlow";
-import { DeadAnimal, NotFound } from "./pages/Simple";
+import { Consult, DeadAnimal, NotFound } from "./pages/Simple";
 import { usePath } from "./router";
 
 function App() {
@@ -25,6 +25,7 @@ function App() {
   else if (path === "/animal") page = <DeadAnimal />;
   else if (path === "/mapa") page = <MapPage />;
   else if (path === "/ayudar") page = <Help />;
+  else if (path === "/consultar") page = <Consult />;
   else page = <NotFound />;
   return <Layout path={path}>{page}</Layout>;
 }

@@ -4,11 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 /** Recorrido prioritario (UX §11) en un móvil emulado. La API se simula para que la prueba sea
  * determinista y no escriba datos; el mapa base sí se sirve de verdad si el entorno local corre. */
 
-// JPEG 1x1 válido (foto sintética).
-const JPEG = Buffer.from(
-  "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=",
-  "base64",
-);
+// Foto sintética mínima que el navegador sí decodifica (PNG 2x2): el paso de foto rechaza lo que no puede abrir.
+const PHOTO = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGOMqghgYGBgYgADAA3MASa2HI+SAAAAAElFTkSuQmCC", "base64");
 
 const CATEGORIES = [
   { code: "ACCUMULATED_WASTE", name: "Basura acumulada", help: "Bolsas o basura de la casa amontonada o regada", icon: "trash-bag",
@@ -46,24 +43,25 @@ test("reportar basura de punta a punta, accesible y resistente a cortes de red",
 
   await page.goto("/inicio");
   await expectAccessible(page);
-  await page.getByRole("link", { name: "Reportar basura" }).click();
+  await page.getByRole("navigation", { name: "Acciones principales" }).getByRole("link", { name: /Reportar basura/ }).click();
 
   await expect(page.getByRole("heading", { name: "¿Qué encontraste?" })).toBeFocused();
   await expectAccessible(page);
   await page.getByRole("button", { name: /Basura acumulada/ }).click();
 
-  await expect(page.getByRole("heading", { name: "Toma una foto" })).toBeVisible();
-  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await expect(page.getByRole("heading", { name: "¿Tienes una foto?" })).toBeVisible();
+  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: PHOTO });
   await expect(page.getByAltText("Vista previa de la foto que vas a enviar")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Continuar" }).click();
 
   await expect(page.getByRole("heading", { name: "¿Dónde está?" })).toBeVisible();
+  await page.getByText("¿Te cuesta arrastrar?").click();
   await page.getByRole("button", { name: "Norte ↑" }).click(); // alternativa sin arrastrar el mapa
   await expect(page.getByText("Estás en Tejelo, Castilla.")).toBeVisible();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  await expect(page.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "¿Lo enviamos?" })).toBeVisible();
   await expect(page.getByRole("checkbox")).not.toBeChecked(); // consentimiento IA no premarcado (DP-7)
   await expectAccessible(page);
   await page.getByRole("button", { name: "Enviar reporte" }).click();
@@ -80,7 +78,7 @@ test("reportar basura de punta a punta, accesible y resistente a cortes de red",
 test("el borrador sobrevive a cerrar la app", async ({ page }) => {
   await page.goto("/reportar");
   await page.getByRole("button", { name: /Basura acumulada/ }).click();
-  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: PHOTO });
   await expect(page.getByAltText("Vista previa de la foto que vas a enviar")).toBeVisible();
 
   await page.reload();
@@ -107,7 +105,7 @@ test("el mapa del paso 3 carga sin errores y pide teselas del mapa base propio",
 
   await page.goto("/reportar");
   await page.getByRole("button", { name: /Basura acumulada/ }).click();
-  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await page.locator('input[accept^="image/jpeg"]').setInputFiles({ name: "foto.png", mimeType: "image/png", buffer: PHOTO });
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   await tiles; // lectura parcial (range) del PMTiles servido por SeaweedFS
@@ -117,7 +115,7 @@ test("el mapa del paso 3 carga sin errores y pide teselas del mapa base propio",
   const shot = await page.locator(".maplibregl-canvas").screenshot();
   expect(shot.length).toBeGreaterThan(50_000);
   expect(errors).toEqual([]);
-  await expect(page.getByText("OpenStreetMap")).toBeVisible(); // atribución ODbL visible
+  await expect(page.getByRole("application").getByText("OpenStreetMap")).toBeVisible(); // atribución ODbL visible en el mapa
 });
 
 test("el texto se puede agrandar y se recuerda", async ({ page }) => {

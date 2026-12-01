@@ -7,6 +7,7 @@
 |---|---|---|
 | 2026-11-17 | Propuesto | Versión inicial |
 | 2026-11-17 | **Aceptado con condiciones** | Decisión Q-3. (a) El reporte nuevo aparece de inmediato en el mapa como "Pendiente de verificación". (b) Las fotos no son públicas hasta que se moderan. (c) La ubicación pública puede ser aproximada. (d) Un reporte pendiente nunca cuenta ni se muestra como punto crítico confirmado. |
+| 2026-11-26 | Implementado el desenfoque manual | Ver «Desenfoque manual» más abajo. |
 
 ## Contexto
 Las fotos pueden contener rostros, placas, fachadas y metadatos EXIF con coordenadas GPS. Los documentos exigen no exponer información sensible, pero también una capa pública de "reportes nuevos".
@@ -17,6 +18,13 @@ Las fotos pueden contener rostros, placas, fachadas y metadatos EXIF con coorden
 3. **Publicación:** solo después de que un moderador la apruebe se genera la derivada pública (redimensionada, WebP) en `media-public`. En el MVP, el moderador puede rechazarla o marcarla para desenfoque manual. El desenfoque asistido (detección de rostros y placas) llegará en una fase posterior.
 4. **Reporte nuevo:** visible de inmediato como marcador amarillo "Pendiente de verificación", con ubicación aproximada y categoría, **sin foto** hasta su aprobación (aceptado, Q-3). Se distingue visualmente (color, icono y texto) de un punto crítico confirmado.
 5. **Acceso del personal:** URL prefirmadas de corta duración.
+
+## Desenfoque manual (implementado el 2026-11-26)
+- El moderador marca zonas rectangulares sobre la foto privada (`blur_regions`, en fracciones 0-1 de la foto saneada; máximo 20 **[H]**) al aprobarla. Se pueden marcar arrastrando, tocando dos esquinas o con el teclado (WCAG 2.5.7 y 2.1.1).
+- El servidor borra cada zona **en la derivada pública**, a resolución completa y antes de reducirla: la zona se reduce a 6 píxeles promedio en su lado mayor y se suaviza. Un desenfoque gaussiano suave no se usa porque a veces se puede revertir; con 6 promedios no queda información de un rostro ni de una placa.
+- El original saneado en `media-private` **no se modifica**: sigue siendo la evidencia que ve el personal autorizado.
+- **Volver a publicar:** aprobar de nuevo una foto ya publicada, con zonas, genera una derivada nueva y retira la anterior (primero el registro, luego el objeto). Sirve para atender la solicitud de un titular que pide que lo quiten de una foto sin perder la evidencia (PRIVACY_COMPLIANCE §5, procedimiento 2).
+- La auditoría (`MEDIA_APPROVED`) guarda las zonas y si se reemplazó una versión pública; las zonas no son datos personales.
 
 ## Alternativas consideradas
 - **Publicar la foto al instante:** expone datos personales sin control. Rechazada.

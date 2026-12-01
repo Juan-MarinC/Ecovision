@@ -380,8 +380,8 @@ Decisión del responsable sobre la exploración de `DESIGN_EXPLORATION.md`. Sust
   salvia `#B7C99B` y salvia clara `#EEF2E6` (superficies), fondo cal `#F6F7F4` (blanco frío, no crema) y texto
   asfalto `#1E2A2B`. Los únicos acentos son los cuatro colores de estado, siempre acompañados de texto.
   Contrastes medidos en `frontend/citizen-web/src/index.css`.
-- **Tipografía (autoalojada, SIL OFL):** Fraunces variable para titulares (peso 600, eje SOFT al máximo: serif
-  suave y cálida), interletrado -0,01 em; Atkinson Hyperlegible 400/700 y cursiva para el texto (diseñada para baja visión), 18 px de base.
+- **Tipografía:** sustituida en §13 por Work Sans (antes: Fraunces para titulares y Atkinson Hyperlegible para
+  el texto). Se mantiene el texto base de 18 px.
 - **Iconos:** juego SVG propio (`src/components/icons.tsx`), trazo de 1,75 px; sin emojis.
 - **Tono claro y suave (ajuste del responsable):** cabecera blanca con el logo en bosque; el verde oscuro queda
   para la acción principal y los titulares, no para bloques de fondo. Secciones alternan blanco, cal y salvia clara.
@@ -412,3 +412,126 @@ El responsable eligió la dirección de servicio público digital, minimalista y
 - **Controles.** El botón verde inicia un reporte. El botón con borde abre el mapa y el enlace de consulta lleva al formulario. El campo de código conserva su etiqueta cuando el usuario empieza a escribir.
 - **Distribución.** En escritorio, los filtros quedan al lado del mapa. En móvil se sitúan encima. El formulario de consulta adapta sus controles al ancho disponible en cada pantalla.
 - **Referencias.** La prioridad de las acciones toma como referencia los [botones de GOV.UK](https://design-system.service.gov.uk/components/button/). Para los filtros se estudió el [panel de Calcite](https://developers.arcgis.com/calcite-design-system/components/shell-panel/). El formulario sigue el patrón de [consultas de contenedor de Tailwind](https://tailwindcss.com/docs/responsive-design). La [familia Work Sans](https://fontsource.org/fonts/work-sans) se distribuye bajo SIL OFL.
+
+## 14. Movimiento del portal (2026-11-23)
+
+Aplica la propuesta de `MOTION_RESEARCH.md` §7, aprobada por el responsable. Todo es implementación propia y sin
+dependencias nuevas. Con `prefers-reduced-motion` se muestra el estado final, sin animación.
+
+- **Títulos.** El de cada pantalla sube desde su línea base al aparecer (0,65 s), con el foco puesto sin
+  desplazar la página. Los títulos de sección no se animan (§15): una entrada animada en cada sección es el
+  patrón genérico y además los dejaba recortados fuera de la vista.
+- **Cambio de pantalla.** Transición nativa con la View Transitions API: la vista anterior se desvanece en 0,14 s
+  y la nueva sube en 0,28 s. La cabecera queda fija. Sin soporte, el cambio es directo.
+- **Portada: «El barrio se cuida entre vecinos».** Un papel con el texto se abre con borde orgánico al hacer
+  scroll y deja ver la calle de Castilla. El recorrido es de 230 svh, con una escena fija de 100 svh.
+  - **Cálculo:** ruido con semilla, contornos por marching squares y `clip-path: path(evenodd)` (`src/dissolve.ts`,
+    con tests).
+  - **Comportamiento:** solo se recalcula al hacer scroll y mientras la sección está en pantalla, con menos de
+    0,5 ms por fotograma medido. Es reversible y no se reproduce solo.
+  - **Alternativas:** sin `path()`, barrido recto; con movimiento reducido, texto y foto en el flujo normal.
+- **Mapa.** El botón «Ampliar mapa» abre el mismo marco a pantalla completa con una transición de vista
+  (0,42 s). El foco pasa al botón de cierre, Escape cierra y el foco vuelve. MapLibre sigue el tamaño del marco.
+  En móvil los filtros se pliegan en un acordeón «Filtros»; en escritorio siempre están abiertos.
+- **Ficha del lugar.** Si una limpieza tiene foto de antes y de después, se muestran en un comparador. Un control
+  deslizante nativo cubre la imagen: se arrastra o se mueve con las flechas, y el foco se dibuja en el marco.
+- **Interacciones de estado sin transición.** Los botones que se habilitan y el conmutador Mapa/Lista cambian
+  de color al instante: un fundido dejaría por un momento texto blanco sobre fondo claro.
+- **Pendiente.** Historias de recuperación en capítulos (requieren un endpoint público) y aplicar el sistema al
+  panel (`admin-web`).
+
+## 15. Rediseño editorial del portal (2026-11-23)
+
+Decisión del responsable: rehacer todo el portal ciudadano (distribución, botones, textos y estilo) con dirección
+**editorial de barrio** y textos **cercanos y directos** (tuteo, frases cortas, verbos de acción). Sustituye la
+distribución de §13 y conserva el movimiento de §14. El panel (`admin-web`) queda para otra ronda.
+
+- **Paleta (código de colores de las canecas en Colombia).**
+  - Papel `#F6F7F4` de fondo, tinta `#1B211E` y verde caneca `#1E6B3C` para la acción principal.
+  - Hoja `#E4EFE1` para superficies, bosque `#14301F` para titulares y bloques oscuros, y andén `#D5D9D2` para
+    separadores.
+  - Los cuatro colores de estado son los únicos acentos.
+  - Contrastes medidos: tinta sobre papel 15,2:1; muted 6,9:1; blanco sobre verde caneca 6,5:1.
+- **Tipografía.** Una sola familia, Work Sans variable. Los titulares van a 780–820 con interletrado apretado,
+  como titular de periódico de barrio, y el texto a 18 px. Sin mayúsculas en etiquetas, sin puntos medios y sin
+  flechas en los botones.
+- **Estructura común.**
+  - Una franja útil arriba con «¿Hay peligro? Llama al 123» y el tamaño de letra.
+  - Una cabecera con la marca, la navegación (Mapa del barrio, Ayudar, Mi reporte) y el botón «Reportar»
+    siempre visible. En móvil, la navegación va en su propia fila.
+  - Un pie oscuro con el propósito, los créditos y las licencias.
+- **Portada.**
+  - Titular grande: «Si ves basura en la calle, cuéntaselo al barrio.», con las dos acciones.
+  - Un lateral con cifras reales, o con dónde funciona el piloto si todas están en cero.
+  - La disolución hacia la foto de Castilla (§14) y «Reportar toma un minuto» en tres pasos numerados (son una
+    secuencia).
+  - «¿Y después qué pasa?» como capítulos.
+  - La consulta por código junto a «Tus datos, cuidados», y un cierre que lleva a todo lo que se puede hacer.
+- **Capítulos de estados (técnica de CHAPTER, MOTION_RESEARCH §4.4, implementación propia).**
+  - Una barra por estado; la del estado actual se llena con el tiempo activo, 6 s por estado.
+  - Avanza solo mientras está en pantalla y con la pestaña visible.
+  - Se detiene con el cursor o el foco dentro y con el botón Pausar (WCAG 2.2.2).
+  - Las flechas, «Anterior», «Siguiente» y las barras navegan.
+  - Con movimiento reducido no avanza sola.
+- **Inicio (`/inicio`).** Filas grandes con icono y una línea de explicación; la primera, la acción principal.
+  Debajo, la consulta por código.
+- **Mi reporte (`/consultar`).** Ruta nueva con la consulta por código y qué hacer si se perdió el código.
+- **Reportar.**
+  - Barra de cuatro pasos con nombre y una entradilla bajo cada título.
+  - Los tipos de residuo como lista de opciones grandes.
+  - Botones agrupados al final de cada paso.
+  - El código final, grande y fácil de copiar.
+  - Los botones para mover el punto se pliegan en «¿Te cuesta arrastrar?».
+- **Mapa.**
+  - Título «Mapa del barrio» y una entradilla sobre la ubicación aproximada.
+  - Conmutador Mapa/Lista.
+  - El estado se filtra con chips, que son radios reales, y el tipo de residuo con un desplegable.
+  - «Quitar filtros», y los filtros plegados en móvil.
+- **Fichas.**
+  - Título con el lugar y la fecha en la entradilla, y una franja «Cómo está ahora» con el color del estado.
+  - Datos, «Lo que dicen los vecinos», limpiezas con el comparador de antes y después, y «Qué ha pasado» como
+    línea de tiempo.
+  - El panel «¿Pasaste por aquí hace poco?».
+- **Técnicas tomadas de los prompts leídos (MOTION_RESEARCH §4.5).**
+  - El estado como función del progreso, en la disolución y en los capítulos.
+  - Extremos forzados.
+  - Pausa fuera de pantalla.
+  - Alternativa con movimiento reducido.
+  - Matriz de verificación en 390×844 y 1280×860.
+
+
+## 16. Identidad «Guayacán» y técnicas de interacción (2026-11-25)
+
+Decisiones del responsable tras `docs/design-research/`: paleta **Guayacán**, botones **Sello + Apertura** y las
+cinco técnicas de `ANIMATION_SELECTION.md`. Sustituye la paleta de §15 y conserva su distribución y textos.
+Implementación propia, sin dependencias nuevas; con `prefers-reduced-motion` todo queda en su estado final.
+
+- **Paleta (tokens por rol en `src/index.css`).**
+  - Fondo monte `#13211D`, texto hueso `#EEEBE2` (13,9:1), muted `#B3B9AE` (8,3:1).
+  - Acción guayacán rosado `#F48FB1` con texto `#13211D` (7,5:1); secundario y enlaces en guayacán amarillo
+    `#F2C14E` (9,9:1).
+  - Superficie `#1D2F29`, franja y pie `#0B1512`, separadores `#2F453D` (solo decorativos) y **borde de control
+    `#6F8279`** (4,1:1; 3,5:1 sobre superficie).
+  - Estados sobre la interfaz: `#E8B931`, `#FF8A80`, `#82B1FF`, `#7BD88F`. El mapa y su leyenda **siguen claros**
+    y usan la variante clara (`status.ts`, `MAP_STATUS_COLORS`).
+  - Foco: anillo hueso de 3 px en todo el portal.
+- **Botones.**
+  - **Sello** (principal): bloque rosado; con cursor fino o foco la etiqueta sube y su copia ocupa su lugar
+    (220 ms, una vez). La copia es un `text-shadow`, así que no se duplica el texto en el DOM.
+  - **Apertura** (secundario): el trazo amarillo crece hasta ser fondo (240 ms). A ancho completo lleva borde de
+    control.
+  - **Trazo** en la navegación: línea de 3 px bajo el enlace; la página actual la lleva fija.
+  - Radio de 4 px en controles; sin sombras.
+- **Portada.**
+  - Titular con barrido por líneas (MANIFESTO): un bloque rosado cubre cada línea y se retira; 0,6 s por línea con
+    90 ms de escalonado, una vez por carga de página. «barrio.» va en bloque rosado.
+  - Frase sobre la curva (ALPINE, `HeroTrail.tsx`): decorativa (`aria-hidden`), avanza con el scroll y solo se
+    recalcula mientras se ve.
+  - No se añadió la foto al hero: la disolución de §14, justo debajo, ya muestra la única foto con licencia.
+- **Reportar como conversación (HELLO).** Cada paso se titula con su pregunta a tamaño grande: «¿Qué
+  encontraste?», «¿Tienes una foto?», «¿Dónde está?», «¿Lo enviamos?».
+- **Foto completa (TABLE, `PhotoViewer.tsx`).** En la ficha, las fotos de los vecinos se recortan en la
+  miniatura y «Ver foto completa» abre un `<dialog>` con la imagen íntegra (`object-fit: contain`, sin filtros).
+  El diálogo se abre como apertura desde el botón (420 ms), Escape lo cierra y el foco vuelve al botón.
+- **Pendiente.** El icono de la marca (`public/icon.svg`) sigue verde; el panel (`admin-web`) no cambia en esta
+  ronda; falta revisar el portal en un teléfono real a pleno sol.

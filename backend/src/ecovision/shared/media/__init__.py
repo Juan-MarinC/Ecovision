@@ -1,6 +1,7 @@
 """Componente compartido de fotos (ARCHITECTURE §4, ADR-0011): saneado, almacenamiento privado y
 registro. Reportes, validaciones e intervenciones lo usan; ninguno duplica esta lógica."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -41,11 +42,38 @@ class SanitizedImage:
     phash: int  # dHash de 64 bits con signo (cabe en bigint) para detectar repetidas
 
 
+class InvalidBlurRegion(DomainError):
+    code = "INVALID_BLUR_REGION"
+
+
+MAX_BLUR_REGIONS = 20  # [H] suficiente para una calle con varias personas y placas
+
+
+@dataclass(frozen=True, slots=True)
+class BlurRegion:
+    """Zona a borrar en la versión pública (rostro, placa, interior de vivienda), en fracciones
+    del ancho y el alto de la foto saneada (0 a 1): no depende de la resolución."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+def check_blur_regions(regions: Sequence[BlurRegion]) -> None:
+    if len(regions) > MAX_BLUR_REGIONS:
+        raise InvalidBlurRegion(f"Se pueden desenfocar hasta {MAX_BLUR_REGIONS} zonas por foto")
+    for r in regions:
+        inside = 0 <= r.x < 1 and 0 <= r.y < 1 and r.x + r.w <= 1 + 1e-6 and r.y + r.h <= 1 + 1e-6
+        if not inside or r.w <= 0 or r.h <= 0:
+            raise InvalidBlurRegion("Cada zona debe quedar dentro de la foto")
+
+
 class ImageSanitizer(Protocol):
     def sanitize(self, raw: bytes) -> SanitizedImage: ...
 
-    def public_derivative(self, content: bytes) -> SanitizedImage:
-        """Versión pública: más pequeña, WebP y sin metadatos (ADR-0011)."""
+    def public_derivative(self, content: bytes, blur: Sequence[BlurRegion] = ()) -> SanitizedImage:
+        """Versión pública: más pequeña, WebP, sin metadatos y con las zonas borradas (ADR-0011)."""
         ...
 
 
@@ -128,7 +156,9 @@ class StoreUploadedImage:
 @dataclass
 class ModeratePhoto:
     """ADR-0011: una foto solo se publica cuando un moderador la aprueba. Aprobar genera la versión
-    pública; rechazar una ya aprobada la retira. La autorización la aplica el composition root."""
+    pública, con las zonas que el moderador marque borradas; aprobar de nuevo una ya publicada con
+    zonas la reemplaza (p. ej., si una persona pide que la quiten). Rechazar una aprobada la retira.
+    La autorización la aplica el composition root."""
 
     sanitizer: ImageSanitizer
     storage: ObjectStorage
@@ -144,17 +174,25 @@ class ModeratePhoto:
         *,
         actor_id: UUID,
         reason: str | None = None,
+        blur: Sequence[BlurRegion] = (),
     ) -> str:
+        approve = decision is ModerationDecision.APPROVE
+        if blur and not approve:
+            raise InvalidBlurRegion("Las zonas a desenfocar solo se indican al aprobar")
+        check_blur_regions(blur)
         media = self.repository.for_moderation(media_id)
         if media is None:
             raise MediaNotFound("No existe esa foto")
-        target = "APPROVED" if decision is ModerationDecision.APPROVE else "REJECTED"
-        if media.moderation_status == target or media.moderation_status == "REJECTED":
+        target = "APPROVED" if approve else "REJECTED"
+        republish = approve and media.moderation_status == "APPROVED" and bool(blur)
+        if media.moderation_status == "REJECTED" or (
+            media.moderation_status == target and not republish
+        ):
             raise InvalidStatusTransition("Esta foto ya fue moderada con esa decisión")
         now = self.clock.now()
-        if decision is ModerationDecision.APPROVE:
+        if approve:
             image = self.sanitizer.public_derivative(
-                self.storage.get(media.bucket, media.object_key)
+                self.storage.get(media.bucket, media.object_key), blur
             )
             derivative_id = new_id()
             key = f"photos/{now:%Y/%m}/{derivative_id}.webp"  # no adivinable (UUIDv7)
@@ -162,7 +200,7 @@ class ModeratePhoto:
             self.repository.add_public_derivative(
                 derivative_id, media.id, self.public_bucket, key, image, actor_id, now
             )
-        elif media.derivative is not None:
+        if media.derivative is not None:  # rechazo, o la versión anterior al volver a publicar
             # Primero el registro (deja de listarse) y luego el objeto: si falla el borrado,
             # queda un objeto huérfano no enlazado, nunca una foto rechazada visible.
             self.repository.withdraw_derivative(media.derivative[0], actor_id, now)
@@ -174,6 +212,10 @@ class ModeratePhoto:
             actor_id=actor_id,
             resource_type="media",
             resource_id=media.id,
-            after={"reason": (reason or "").strip()[:500] or None},
+            after={
+                "reason": (reason or "").strip()[:500] or None,
+                "blur_regions": [[r.x, r.y, r.w, r.h] for r in blur],  # sin datos personales
+                "replaced_public_version": republish,
+            },
         )
         return target

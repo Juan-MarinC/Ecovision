@@ -66,7 +66,43 @@ export type Me = {
   roles: { role: string; territory_id: string | null; organization_id: string | null }[];
   mfa_enabled: boolean;
   mfa_required: boolean; // ADR-0008: obligatorio para ADMIN
+  password_change_required: boolean; // entró con una contraseña temporal
 };
+
+/** Cambiar la propia contraseña (mínimo 12 caracteres, fuera de la lista de comunes). */
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  request<void>("/api/v1/admin/auth/password", json("POST", { current_password: currentPassword, new_password: newPassword }));
+
+// --- Personal (API_DESIGN §3.6, solo ADMIN) ----------------------------------------------------
+
+export type StaffRole = "ADMIN" | "MODERATOR" | "ORG_OPERATOR" | "ANALYST";
+
+export type StaffMember = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  status: "ACTIVE" | "DISABLED";
+  mfa_enabled: boolean;
+  password_change_required: boolean;
+  created_at: string;
+  last_login_at: string | null;
+  roles: { id: string; role: StaffRole; territory_id: string | null; territory_name: string | null; organization_name: string | null }[];
+};
+
+export type TerritoryOption = { id: string; level: "COMMUNE" | "NEIGHBORHOOD"; name: string; parent_id: string | null };
+export type NewRole = { role: StaffRole; territory_id?: string | null };
+
+export const getStaff = () => request<StaffMember[]>("/api/v1/admin/users");
+export const getTerritories = () => request<TerritoryOption[]>("/api/v1/admin/territories");
+export const createStaff = (body: { email: string; display_name: string | null } & NewRole) =>
+  request<{ id: string; temporary_password: string }>("/api/v1/admin/users", json("POST", body));
+export const setStaffStatus = (id: string, status: "ACTIVE" | "DISABLED") =>
+  request<void>(`/api/v1/admin/users/${id}`, json("PATCH", { status }));
+export const grantRole = (id: string, role: NewRole) => request<{ id: string }>(`/api/v1/admin/users/${id}/roles`, json("POST", role));
+export const revokeRole = (id: string, assignmentId: string) =>
+  request<void>(`/api/v1/admin/users/${id}/roles/${assignmentId}`, { method: "DELETE" });
+export const resetPassword = (id: string) =>
+  request<{ id: string; temporary_password: string }>(`/api/v1/admin/users/${id}/password-reset`, { method: "POST" });
 
 /** Si la cuenta tiene TOTP, el primer intento responde MFA_REQUIRED y se repite con el código. */
 export async function login(email: string, password: string, totpCode?: string): Promise<Me> {
@@ -162,8 +198,11 @@ export type Decision =
 export const decide = (id: string, version: number, d: Decision) =>
   request<{ status: ReportStatus; version: number }>(`/api/v1/admin/reports/${id}/decisions`, json("POST", d, version));
 
-export const moderatePhoto = (mediaId: string, decision: "APPROVE" | "REJECT") =>
-  request<{ moderation_status: string }>(`/api/v1/admin/media/${mediaId}/moderation`, json("POST", { decision }));
+export type PhotoStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/** Al aprobar, `blur` son las zonas que el servidor borra en la versión pública (fracciones 0-1). */
+export const moderatePhoto = (mediaId: string, decision: "APPROVE" | "REJECT", blur: { x: number; y: number; w: number; h: number }[] = []) =>
+  request<{ moderation_status: string }>(`/api/v1/admin/media/${mediaId}/moderation`, json("POST", { decision, blur_regions: blur }));
 
 // --- Puntos críticos e intervenciones (API_DESIGN §3.4, §3.5) ------------------------------------
 

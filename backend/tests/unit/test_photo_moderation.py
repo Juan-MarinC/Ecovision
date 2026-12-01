@@ -7,11 +7,13 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageStat
 
 from ecovision.shared.infrastructure.pillow_sanitizer import PillowSanitizer
 from ecovision.shared.kernel import InvalidStatusTransition
 from ecovision.shared.media import (
+    BlurRegion,
+    InvalidBlurRegion,
     MediaNotFound,
     MediaRecord,
     ModeratePhoto,
@@ -49,10 +51,14 @@ class Storage:
 
 
 class Sanitizer:
+    def __init__(self) -> None:
+        self.blurs: list[tuple[BlurRegion, ...]] = []
+
     def sanitize(self, raw: bytes) -> SanitizedImage:
         raise NotImplementedError
 
-    def public_derivative(self, content: bytes) -> SanitizedImage:
+    def public_derivative(self, content: bytes, blur: Any = ()) -> SanitizedImage:
+        self.blurs.append(tuple(blur))
         return SanitizedImage(b"webp:" + content, "image/webp", 1, 1, b"", 0)
 
 
@@ -101,3 +107,73 @@ def test_approve_publishes_and_reject_withdraws() -> None:
     assert audit.actions == ["MEDIA_APPROVED", "MEDIA_REJECTED"]
     with pytest.raises(MediaNotFound):
         moderate.execute(uuid4(), ModerationDecision.APPROVE, actor_id=actor)
+
+
+def checkerboard(width: int = 800, height: int = 600, cell: int = 4) -> bytes:
+    """Textura fina en toda la foto: si una zona conserva detalle, se nota en su desviación."""
+    image = Image.new("L", (width, height))
+    image.putdata(
+        [255 * (((x // cell) + (y // cell)) % 2) for y in range(height) for x in range(width)]
+    )
+    out = io.BytesIO()
+    image.convert("RGB").save(out, format="JPEG", quality=95)
+    return out.getvalue()
+
+
+def test_blurred_zones_lose_all_detail_and_the_rest_is_untouched() -> None:
+    sanitizer = PillowSanitizer()
+    original = sanitizer.sanitize(checkerboard()).content
+    zone = BlurRegion(0.25, 0.25, 0.5, 0.5)  # píxeles 200-600 x 150-450
+    public = sanitizer.public_derivative(original, [zone])
+    with Image.open(io.BytesIO(public.content)) as image:
+        gray = image.convert("L")
+        inside = ImageStat.Stat(gray.crop((260, 210, 540, 390))).stddev[0]
+        outside = ImageStat.Stat(gray.crop((10, 10, 150, 120))).stddev[0]
+    assert inside < 4, f"la zona conserva detalle (desviación {inside:.1f})"
+    assert outside > 80, "fuera de la zona la foto no debe cambiar"
+
+
+def test_republishing_with_new_zones_replaces_the_public_version() -> None:
+    storage, repo, audit, sanitizer = Storage(), Repo(), Audit(), Sanitizer()
+    mid, actor = uuid4(), uuid4()
+    storage.put("private", "o.jpg", b"jpeg", "image/jpeg")
+    repo.media[mid] = MediaRecord(mid, "private", "o.jpg", "PENDING", None)
+    moderate = ModeratePhoto(sanitizer, storage, repo, audit, Clock(), "public")
+    face = BlurRegion(0.1, 0.2, 0.1, 0.15)
+
+    moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor)
+    first = repo.media[mid].derivative
+    # Alguien pide que quiten su rostro de una foto ya publicada: se publica otra versión.
+    assert moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=[face]) == (
+        "APPROVED"
+    )
+    second = repo.media[mid].derivative
+    assert first and second and first[2] != second[2]
+    assert repo.withdrawn == [first[0]] and ("public", first[2]) not in storage.objects
+    assert ("public", second[2]) in storage.objects and sanitizer.blurs == [(), (face,)]
+    assert audit.actions == ["MEDIA_APPROVED", "MEDIA_APPROVED"]
+    with pytest.raises(InvalidStatusTransition):  # aprobar otra vez sin zonas no cambia nada
+        moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor)
+
+
+@pytest.mark.parametrize(
+    ("decision", "zones"),
+    [
+        (ModerationDecision.REJECT, [BlurRegion(0.1, 0.1, 0.2, 0.2)]),  # solo al aprobar
+        (ModerationDecision.APPROVE, [BlurRegion(0.8, 0.1, 0.3, 0.2)]),  # se sale por la derecha
+        (ModerationDecision.APPROVE, [BlurRegion(0.1, 0.1, 0.0, 0.2)]),  # sin ancho
+        (ModerationDecision.APPROVE, [BlurRegion(0.0, 0.0, 0.01, 0.01)] * 21),  # demasiadas
+    ],
+)
+def test_invalid_zones_are_rejected_before_touching_anything(
+    decision: ModerationDecision, zones: list[BlurRegion]
+) -> None:
+    storage, repo = Storage(), Repo()
+    mid = uuid4()
+    storage.put("private", "o.jpg", b"jpeg", "image/jpeg")
+    repo.media[mid] = MediaRecord(mid, "private", "o.jpg", "PENDING", None)
+    moderate = ModeratePhoto(Sanitizer(), storage, repo, Audit(), Clock(), "public")
+    with pytest.raises(InvalidBlurRegion):
+        moderate.execute(mid, decision, actor_id=uuid4(), blur=zones)
+    assert list(storage.objects) == [("private", "o.jpg")]
+    assert repo.media[mid].moderation_status == "PENDING"

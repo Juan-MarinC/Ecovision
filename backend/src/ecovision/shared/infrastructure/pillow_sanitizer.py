@@ -1,10 +1,12 @@
 import hashlib
 import io
 import warnings
+from collections.abc import Sequence
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 from ecovision.shared.media import (
+    BlurRegion,
     ImageTooLarge,
     InvalidImage,
     SanitizedImage,
@@ -28,6 +30,27 @@ def _dhash(image: Image.Image) -> int:
         for col in range(8):
             bits = (bits << 1) | (px[row * 9 + col] > px[row * 9 + col + 1])
     return bits - (1 << 64) if bits >= 1 << 63 else bits  # con signo, para bigint
+
+
+def _redact(image: Image.Image, regions: Sequence[BlurRegion], cells: int = 6) -> None:
+    """Borra cada zona de forma irreversible: la reduce a `cells` píxeles promedio en su lado mayor
+    (la información de un rostro o una placa no sobrevive) y la suaviza para que no se vea como un
+    mosaico. Un desenfoque gaussiano suave, en cambio, a veces se puede revertir."""
+    width, height = image.size
+    for r in regions:
+        left, top = int(r.x * width), int(r.y * height)
+        right = max(left + 1, min(width, round((r.x + r.w) * width)))
+        bottom = max(top + 1, min(height, round((r.y + r.h) * height)))
+        box = (left, top, right, bottom)
+        zone = image.crop(box)
+        scale = cells / max(zone.size)
+        tiny = zone.resize(
+            (max(1, round(zone.width * scale)), max(1, round(zone.height * scale))),
+            Image.Resampling.BOX,
+        )
+        smooth = tiny.resize(zone.size, Image.Resampling.BILINEAR)
+        radius = max(2, min(zone.size) // 12)
+        image.paste(smooth.filter(ImageFilter.GaussianBlur(radius)), box)
 
 
 class PillowSanitizer:
@@ -92,11 +115,15 @@ class PillowSanitizer:
             phash=_dhash(image),
         )
 
-    def public_derivative(self, content: bytes, max_side: int = 1280) -> SanitizedImage:
-        """[H] Versión pública: lado mayor de 1280 px, WebP y sin metadatos (ADR-0011). Parte del
-        original ya saneado, así que no repite las comprobaciones de entrada."""
+    def public_derivative(
+        self, content: bytes, blur: Sequence[BlurRegion] = (), max_side: int = 1280
+    ) -> SanitizedImage:
+        """[H] Versión pública: lado mayor de 1280 px, WebP, sin metadatos y con las zonas borradas
+        (ADR-0011). Parte del original ya saneado, así que no repite las comprobaciones de entrada.
+        El borrado se hace a resolución completa, antes de reducir."""
         with Image.open(io.BytesIO(content)) as opened:
             image = opened.convert("RGB")
+        _redact(image, blur)
         image.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
         out = io.BytesIO()
         image.save(out, format="WEBP", quality=80, method=4)

@@ -105,16 +105,19 @@ export default function LocationPicker(props: {
         <Icon name="pin" />
         {locating ? "Buscando tu ubicación…" : "Usar mi ubicación"}
       </Button>
-      <p className="text-lg">O toca el mapa para marcar el lugar. Puedes arrastrar el punto para corregirlo.</p>
+      <p className="text-muted">O toca el mapa donde está la basura. Si el punto quedó corrido, arrástralo.</p>
       <div
         ref={container}
         role="application"
         aria-label="Mapa para marcar dónde está la basura"
-        className="h-80 w-full overflow-hidden rounded-xl border-2 border-muted"
+        className="h-[22rem] w-full overflow-hidden rounded border-2 border-control"
       />
       {/* Alternativa sin arrastrar (teclado, lector de pantalla, motricidad fina). */}
-      <fieldset className="rounded-xl border-2 border-brand-600 p-3">
-        <legend className="px-1 text-lg font-semibold">Mover el punto {STEP_M} metros</legend>
+      <details className="ev-disclosure always rounded bg-surface px-4">
+        <summary>¿Te cuesta arrastrar? Mueve el punto con botones</summary>
+      <fieldset className="pb-4">
+        <legend className="sr-only">Mover el punto {STEP_M} metros</legend>
+        <p className="mb-3 text-muted">Cada toque lo mueve {STEP_M} metros.</p>
         <div className="grid grid-cols-3 gap-2">
           <span />
           <Button variant="secondary" onClick={() => nudge(1, 0)}>Norte ↑</Button>
@@ -127,9 +130,12 @@ export default function LocationPicker(props: {
           <span />
         </div>
       </fieldset>
+      </details>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
-      <Button onClick={props.onNext} disabled={!hasPoint || !place?.reporting_enabled}>Continuar</Button>
-      <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      <div className="actions">
+        <Button onClick={props.onNext} disabled={!hasPoint || !place?.reporting_enabled}>Continuar</Button>
+        <Button variant="secondary" onClick={props.onBack}>Atrás</Button>
+      </div>
     </div>
   );
 }

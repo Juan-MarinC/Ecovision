@@ -9,6 +9,7 @@ import {
   startReview,
 } from "../api";
 import { useActions } from "../actions";
+import { ModeratedPhoto } from "../BlurEditor";
 import { Alert, Button, DATE_TIME, Heading, Link, POINT_STATUS, REPORT_STATUS } from "../ui";
 
 const REJECT_REASONS: [string, string][] = [
@@ -18,6 +19,7 @@ const REJECT_REASONS: [string, string][] = [
   ["INAPPROPRIATE", "Contenido inapropiado"],
   ["SPAM", "Spam o abuso"],
 ];
+const REASON_LABEL = new Map<string, string>(REJECT_REASONS); // el historial muestra el motivo, no su código
 const PHOTO_STATUS = { PENDING: "Sin moderar (privada)", APPROVED: "Aprobada (pública)", REJECTED: "Rechazada" };
 const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
 
@@ -61,25 +63,24 @@ export function ReportDetail({ id }: { id: string }) {
           <Panel title="Fotos">
             <ul className="grid gap-3 sm:grid-cols-2">
               {r.photos.map((p, i) => (
-                <li key={p.id} className="space-y-2">
-                  <img src={p.url} alt={`Foto ${i + 1} del reporte ${r.public_code}`} className="w-full rounded-lg border" />
-                  <p className="text-sm">{PHOTO_STATUS[p.moderation_status]}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {p.moderation_status === "PENDING" && (
-                      <Button disabled={busy} onClick={() => act(() => moderatePhoto(p.id, "APPROVE"), "Foto aprobada: ya es pública.")}>
-                        Aprobar y publicar
-                      </Button>
-                    )}
-                    {p.moderation_status !== "REJECTED" && (
-                      <Button variant="danger" disabled={busy} onClick={() => act(() => moderatePhoto(p.id, "REJECT"), "Foto rechazada.")}>
-                        {p.moderation_status === "APPROVED" ? "Retirar publicación" : "Rechazar"}
-                      </Button>
-                    )}
-                  </div>
-                </li>
+                <ModeratedPhoto
+                  key={p.id}
+                  photo={p}
+                  alt={`Foto ${i + 1} del reporte ${r.public_code}`}
+                  caption={<span className="text-sm">{PHOTO_STATUS[p.moderation_status]}</span>}
+                  busy={busy}
+                  act={act}
+                  approveLabel="Aprobar y publicar"
+                >
+                  {p.moderation_status !== "REJECTED" && (
+                    <Button variant="danger" disabled={busy} onClick={() => act(() => moderatePhoto(p.id, "REJECT"), "Foto rechazada.")}>
+                      {p.moderation_status === "APPROVED" ? "Retirar publicación" : "Rechazar"}
+                    </Button>
+                  )}
+                </ModeratedPhoto>
               ))}
             </ul>
-            <p className="text-sm text-muted">Antes de aprobar, revisa que no se vean rostros, placas ni interiores de viviendas.</p>
+            <p className="text-sm text-muted">Antes de aprobar, revisa que no se vean rostros, placas ni interiores de viviendas. Si se ven, usa «Desenfocar zonas».</p>
           </Panel>
           <Panel title="Datos">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
@@ -121,7 +122,7 @@ export function ReportDetail({ id }: { id: string }) {
                 <li key={h.at + h.to_status}>
                   {DATE_TIME.format(new Date(h.at))}: {h.from_status ? `${REPORT_STATUS[h.from_status]} → ` : ""}
                   <strong>{REPORT_STATUS[h.to_status]}</strong> ({h.actor_type === "STAFF" ? "personal" : h.actor_type === "REPORTER" ? "quien reportó" : "sistema"}
-                  {h.reason_code && `, ${h.reason_code}`})
+                  {h.reason_code && `, ${REASON_LABEL.get(h.reason_code)?.toLowerCase() ?? h.reason_code}`})
                 </li>
               ))}
             </ol>
@@ -148,8 +149,11 @@ export function ReportDetail({ id }: { id: string }) {
                   {r.nearby_points.map((p) => (
                     <label key={p.id} className="flex min-h-11 items-center gap-2">
                       <input type="radio" name="point" value={`${p.suggested_mode}:${p.id}`} />
-                      {p.suggested_mode === "REOPEN" ? "Reabrir" : "Vincular a"} <span className="font-mono">{p.public_code}</span> (
-                      {POINT_STATUS[p.status]}, a {Math.round(p.distance_m)} m)
+                      {/* Un solo bloque de texto: en el flex, cada trozo suelto se volvía una columna. */}
+                      <span>
+                        {p.suggested_mode === "REOPEN" ? "Reabrir" : "Vincular a"} <span className="font-mono">{p.public_code}</span> (
+                        {POINT_STATUS[p.status]}, a {Math.round(p.distance_m)} m)
+                      </span>
                     </label>
                   ))}
                 </fieldset>
@@ -165,7 +169,9 @@ export function ReportDetail({ id }: { id: string }) {
                   {r.duplicate_candidates.map((c, i) => (
                     <label key={c.id} className="flex min-h-11 items-center gap-2">
                       <input type="radio" name="original" value={c.id} defaultChecked={i === 0} />
-                      <span className="font-mono">{c.public_code}</span> ({REPORT_STATUS[c.status]}, a {Math.round(c.distance_m)} m)
+                      <span>
+                        <span className="font-mono">{c.public_code}</span> ({REPORT_STATUS[c.status]}, a {Math.round(c.distance_m)} m)
+                      </span>
                     </label>
                   ))}
                 </fieldset>

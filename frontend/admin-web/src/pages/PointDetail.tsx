@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { useActions } from "../actions";
+import { ModeratedPhoto } from "../BlurEditor";
 import {
   addInterventionPhoto,
   type ApiError,
@@ -16,6 +17,17 @@ import { Alert, Button, DATE_TIME, Heading, Link, POINT_STATUS } from "../ui";
 const INTERVENTION_STATUS = { PLANNED: "Programada", IN_PROGRESS: "En curso", COMPLETED: "Terminada", CANCELLED: "Cancelada" };
 const PHASE = { BEFORE: "Antes", AFTER: "Después" };
 const PHOTO_STATUS = { PENDING: "sin moderar (privada)", APPROVED: "aprobada (pública)", REJECTED: "rechazada" };
+// Motivos del historial (monitoring: CriticalPointEvent, "OPENED" y "RECURRENCE"); un código nuevo se muestra tal cual.
+const REASON: Record<string, string> = {
+  OPENED: "abierto al aceptar un reporte",
+  START_INTERVENTION: "empezó una limpieza",
+  COMPLETE_INTERVENTION: "terminó una limpieza",
+  CANCEL_INTERVENTION: "se canceló la limpieza",
+  CLEANUP_APPROVED: "limpieza aprobada",
+  CLEANUP_REJECTED: "limpieza rechazada",
+  REOPEN: "reabierto",
+  RECURRENCE: "el problema volvió",
+};
 const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
 
 function Panel({ title, children }: { title: string; children: ReactNode }) {
@@ -95,7 +107,7 @@ export function PointDetail({ id }: { id: string }) {
                 <li key={h.at + h.to_status}>
                   {DATE_TIME.format(new Date(h.at))}: {h.from_status ? `${POINT_STATUS[h.from_status]} → ` : ""}
                   <strong>{POINT_STATUS[h.to_status]}</strong>
-                  {h.reason_code && ` (${h.reason_code})`}
+                  {h.reason_code && ` · ${REASON[h.reason_code] ?? h.reason_code}`}
                 </li>
               ))}
             </ol>
@@ -216,22 +228,23 @@ function InterventionCard({ i, busy, act }: { i: Intervention; busy: boolean; ac
       {i.photos.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {i.photos.map((ph, n) => (
-            <li key={ph.id} className="space-y-1 text-sm">
-              <img src={ph.url} alt={`${PHASE[ph.phase]} de la limpieza, foto ${n + 1}`} className="w-full rounded border" />
-              <p>
-                {PHASE[ph.phase]}, {PHOTO_STATUS[ph.moderation_status]}
-              </p>
-              {ph.moderation_status === "PENDING" && (
-                <Button disabled={busy} onClick={() => act(() => moderatePhoto(ph.id, "APPROVE"), "Foto aprobada: ya es pública.")}>
-                  Publicar
-                </Button>
-              )}
+            // El texto ocupa el alto sobrante (flex-1): los botones quedan alineados entre fotos.
+            <ModeratedPhoto
+              key={ph.id}
+              photo={ph}
+              alt={`${PHASE[ph.phase]} de la limpieza, foto ${n + 1}`}
+              caption={`${PHASE[ph.phase]}, ${PHOTO_STATUS[ph.moderation_status]}`}
+              busy={busy}
+              act={act}
+              approveLabel="Publicar"
+              className="text-sm"
+            >
               {ph.moderation_status === "APPROVED" && (
                 <Button variant="danger" disabled={busy} onClick={() => act(() => moderatePhoto(ph.id, "REJECT"), "Foto retirada.")}>
                   Retirar
                 </Button>
               )}
-            </li>
+            </ModeratedPhoto>
           ))}
         </ul>
       )}

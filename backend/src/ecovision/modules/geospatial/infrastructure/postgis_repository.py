@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, Row, text
 
 from ecovision.modules.geospatial.application.ports import VersionOutcome
 from ecovision.modules.geospatial.domain.model import (
@@ -160,6 +160,17 @@ class PostgisTerritoryRepository:
             {"enabled": enabled, "level": level.value, "code": code},
         )
         return result.rowcount
+
+    def scope_options(self) -> list[Row[tuple[UUID, str, str, UUID | None]]]:
+        """Comunas y barrios vigentes (id, level, name, parent_id), para elegir el alcance de un
+        rol del personal."""
+        return list(
+            self._conn.execute(
+                text("""SELECT id, level, name, parent_id FROM geo.territories
+                        WHERE valid_to IS NULL AND level IN ('COMMUNE', 'NEIGHBORHOOD')
+                        ORDER BY level, name""")
+            ).all()
+        )
 
     def coverage(self) -> list[CoverageArea]:
         rows = self._conn.execute(

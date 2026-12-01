@@ -16,6 +16,7 @@ class StaffUserRecord:
     locked_until: datetime | None
     mfa_secret_enc: bytes | None = None
     mfa_last_step: int | None = None
+    password_change_required: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,30 @@ class SessionRecord:
     expires_at: datetime
     revoked: bool
     mfa_verified: bool = False  # esta sesión pasó el segundo factor
+    password_change_required: bool = False  # entró con una contraseña temporal
+
+
+@dataclass(frozen=True, slots=True)
+class AssignmentView:
+    id: UUID
+    assignment: RoleAssignment
+    territory_name: str | None
+    organization_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class StaffMember:
+    """Vista del personal para el panel: sin hashes ni secretos."""
+
+    id: UUID
+    email: str
+    display_name: str | None
+    active: bool
+    mfa_enabled: bool
+    password_change_required: bool
+    created_at: datetime
+    last_login_at: datetime | None
+    assignments: tuple[AssignmentView, ...]
 
 
 class StaffUserRepository(Protocol):
@@ -44,6 +69,7 @@ class StaffUserRepository(Protocol):
         password_hash: str,
         display_name: str | None,
         now: datetime,
+        password_change_required: bool = False,
     ) -> None: ...
 
     def record_login_failure(
@@ -56,7 +82,26 @@ class StaffUserRepository(Protocol):
 
     def add_assignment(
         self, user_id: UUID, assignment: RoleAssignment, granted_by: UUID | None, now: datetime
-    ) -> None: ...
+    ) -> UUID: ...
+
+    # --- Gestión del personal (ADMIN) ---
+    def by_id(self, user_id: UUID, *, for_update: bool = False) -> StaffUserRecord | None: ...
+
+    def list_staff(self) -> list[StaffMember]: ...
+
+    def active_assignment(self, user_id: UUID, assignment_id: UUID) -> RoleAssignment | None: ...
+
+    def revoke_assignment(self, assignment_id: UUID, now: datetime) -> None: ...
+
+    def active_admin_ids(self) -> set[UUID]:
+        """Personas activas con un rol ADMIN vigente (bloquea sus filas)."""
+        ...
+
+    def set_active(self, user_id: UUID, active: bool) -> None: ...
+
+    def set_password(self, user_id: UUID, password_hash: str, change_required: bool) -> None:
+        """Además desbloquea la cuenta (contador de fallos a cero)."""
+        ...
 
     # --- Segundo factor (TOTP) ---
     def mfa_state(self, user_id: UUID) -> tuple[bytes | None, bytes | None, int | None]:
