@@ -210,3 +210,24 @@ def test_republishing_never_uncovers_zones_already_blurred() -> None:
     with pytest.raises(InvalidBlurRegion):  # 2 anteriores + 19 nuevas superan el máximo
         moderate.execute(mid, ModerationDecision.APPROVE, actor_id=actor, blur=many)
     assert repo.media[mid].derivative_blur == (face, plate)  # nada cambió
+
+
+def test_a_public_version_without_zone_record_is_never_replaced() -> None:
+    """Revisión de seguridad: una versión anterior al registro de zonas (NULL) podría tener rostros
+    borrados que no constan. Se falla cerrado: no se republica; retirarla sí se puede."""
+    storage, repo, audit = Storage(), Repo(), Audit()
+    mid, actor = uuid4(), uuid4()
+    storage.put("private", "o.jpg", b"jpeg", "image/jpeg")
+    storage.put("public", "old.webp", b"webp", "image/webp")
+    repo.media[mid] = MediaRecord(
+        mid, "private", "o.jpg", "APPROVED", (uuid4(), "public", "old.webp"), None
+    )
+    moderate = ModeratePhoto(Sanitizer(), storage, repo, audit, Clock(), "public")
+    with pytest.raises(InvalidBlurRegion):
+        moderate.execute(
+            mid, ModerationDecision.APPROVE, actor_id=actor, blur=[BlurRegion(0.1, 0.1, 0.2, 0.2)]
+        )
+    assert (
+        set(storage.objects) == {("private", "o.jpg"), ("public", "old.webp")} and not audit.actions
+    )
+    assert moderate.execute(mid, ModerationDecision.REJECT, actor_id=actor) == "REJECTED"

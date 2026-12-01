@@ -16,7 +16,8 @@ depends_on = None
 def upgrade() -> None:
     # La versión pública se genera desde el original privado, que no tiene nada borrado. Para que
     # volver a publicar nunca destape una zona ya borrada, cada derivada guarda las suyas y la
-    # siguiente las suma (ADR-0011). Fracciones de la foto: [[x, y, w, h], ...]; sin datos personales.
+    # siguiente las suma (ADR-0011). Fracciones de la foto, [[x, y, w, h], ...]: sin datos
+    # personales.
     op.execute("ALTER TABLE media.media_objects ADD COLUMN blur_regions jsonb")
 
 

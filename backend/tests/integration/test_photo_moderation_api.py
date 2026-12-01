@@ -1,8 +1,10 @@
 """Moderación de fotos de punta a punta (ADR-0011): nada se publica sin aprobación, los pendientes
 nunca muestran fotos (RN-31), la versión pública se lee sin credenciales y rechazar la retira."""
 
+import importlib.util
 import urllib.error
 import urllib.request
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -17,6 +19,16 @@ from tests.integration.test_moderation_api import moderators, staff_client  # no
 from tests.integration.test_reports_api import INSIDE_A, post_report, territory  # noqa: F401
 
 pytestmark = pytest.mark.integration
+
+
+def backfill_sql() -> str:
+    """El relleno de la migración 0015, tal cual (el módulo empieza por un número)."""
+    path = Path(__file__).parents[2] / "migrations/versions/0015_backfill_blur_regions.py"
+    spec = importlib.util.spec_from_file_location("m0015", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return str(module.BACKFILL)
 
 
 def anonymous_get(path: str) -> int:
@@ -100,6 +112,27 @@ def test_photos_are_public_only_after_approval(
             {"p": media_id},
         ).scalar_one()
     assert applied == [[0.1, 0.1, 0.3, 0.2], [0.6, 0.7, 0.2, 0.08]]
+
+    # Versión sin registro de zonas (anterior a 0014): falla cerrado hasta que el relleno de la
+    # migración 0015 las recupera de la auditoría (última aprobación de la foto).
+    with app_engine.begin() as conn:
+        conn.execute(
+            text("""UPDATE media.media_objects SET blur_regions = NULL
+                    WHERE parent_id = :p AND kind = 'PUBLIC_DERIVATIVE'
+                      AND visibility = 'PUBLIC'"""),
+            {"p": media_id},
+        )
+    blocked = mod.post(url, json={"decision": "APPROVE", "blur_regions": [zone]}, headers=csrf)
+    assert (blocked.status_code, blocked.json()["code"]) == (422, "INVALID_BLUR_REGION")
+    with app_engine.begin() as conn:
+        conn.execute(text(backfill_sql()))
+        restored = conn.execute(
+            text("""SELECT blur_regions FROM media.media_objects
+                    WHERE parent_id = :p AND kind = 'PUBLIC_DERIVATIVE'
+                      AND visibility = 'PUBLIC'"""),
+            {"p": media_id},
+        ).scalar_one()
+    assert restored == [[0.1, 0.1, 0.3, 0.2], [0.6, 0.7, 0.2, 0.08]]
     urls = citizen.get(f"/api/v1/reports/{accepted}").json()["photos"]
 
     # RN-31: un pendiente nunca muestra fotos, aunque estén aprobadas.

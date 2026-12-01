@@ -109,7 +109,8 @@ class MediaRecord:
     object_key: str
     moderation_status: str  # PENDING | APPROVED | REJECTED
     derivative: tuple[UUID, str, str] | None  # (id, bucket, key) de la versión pública
-    derivative_blur: tuple[BlurRegion, ...] = ()  # zonas ya borradas en esa versión
+    # Zonas ya borradas en esa versión; None = no se sabe (versión sin registro): no se republica.
+    derivative_blur: tuple[BlurRegion, ...] | None = ()
 
 
 class ModerationRepository(Protocol):
@@ -193,8 +194,15 @@ class ModeratePhoto:
             media.moderation_status == target and not republish
         ):
             raise InvalidStatusTransition("Esta foto ya fue moderada con esa decisión")
+        if approve and media.derivative is not None and media.derivative_blur is None:
+            # Falla cerrada: sumar "ninguna" a una versión cuyas zonas no constan podría destapar
+            # un rostro o una placa ya borrados.
+            raise InvalidBlurRegion(
+                "No consta qué zonas se borraron en la versión publicada: no se puede reemplazar"
+            )
         now = self.clock.now()
-        applied = tuple(dict.fromkeys((*media.derivative_blur, *blur)))  # anteriores + nuevas
+        previous = media.derivative_blur or ()
+        applied = tuple(dict.fromkeys((*previous, *blur)))  # anteriores + nuevas, sin repetir
         if approve:
             check_blur_regions(applied)
             image = self.sanitizer.public_derivative(

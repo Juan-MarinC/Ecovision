@@ -54,7 +54,9 @@ class SqlMediaRepository:
         if row is None:
             return None
         derivative = (row.d_id, row.d_bucket, row.d_key) if row.d_id else None
-        blur = tuple(BlurRegion(*r) for r in row.d_blur or ())
+        # Sin versión pública no hay zonas (); con versión pero sin registro, se desconocen (None).
+        known = not (row.d_id and row.d_blur is None)
+        blur = tuple(BlurRegion(*r) for r in row.d_blur or ()) if known else None
         return MediaRecord(
             row.id, row.bucket, row.object_key, row.moderation_status, derivative, blur
         )
