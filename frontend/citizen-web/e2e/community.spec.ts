@@ -75,7 +75,8 @@ test("mapa con lista equivalente, filtros y ficha con confirmación", async ({ p
   await expect.poll(() => listRequests.at(-1)).toContain("status=CONFIRMED");
 
   await page.getByRole("link", { name: /Ver detalle: Basura acumulada en Tejelo/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Basura acumulada" })).toBeFocused();
+  // level 1: durante la view transition siguen en el DOM las tarjetas de la lista, con <h3> del mismo nombre.
+  await expect(page.getByRole("heading", { level: 1, name: "Basura acumulada" })).toBeFocused();
   await expect(page.getByText("3 vecinos reportaron este lugar")).toBeVisible();
   await expect(page.getByText("2 vecinos confirmaron que sigue ahí.")).toBeVisible();
   await expect(page.getByText("El problema volvió a aparecer")).toBeVisible();
