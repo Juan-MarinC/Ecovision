@@ -5,4 +5,9 @@ useDefault = true
 [allowlist]
 description = "Marcadores de ejemplo, no son secretos"
 paths = ['''^\.env\.example$''']
-regexes = ['''cambia-esto-[a-z0-9-]+''']
+regexes = [
+  '''cambia-esto-[a-z0-9-]+''',
+  '''ci-only-[a-z-]+-not-secret''',  # variables de los tests en .github/workflows/backend.yml
+  '''K7QM-2HXP-9RTA-WC4D''',         # contraseña temporal simulada en admin-web/src/app.test.tsx
+  '''GEZDGNBVGY3TQOJQ''',            # «1234567890» en base32: secreto TOTP simulado en admin-web/e2e/mfa.spec.ts
+]
