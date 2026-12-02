@@ -107,6 +107,36 @@ def test_validations_and_community_list(
     assert missing.status_code == 422
 
 
+def test_retry_with_same_idempotency_key_returns_the_same_contribution(
+    app_engine: Engine,
+    territory: str,  # noqa: F811
+) -> None:
+    """Si la respuesta se perdió, el reintento con la misma clave recibe el mismo aporte en vez
+    del aviso de RN-15. La misma clave con otros datos es un conflicto."""
+    settings = get_settings().model_copy(update={"hash_salt": SecretStr(uuid4().hex)})
+    citizen = TestClient(create_app(app_engine, settings))
+    code = post_report(citizen, str(uuid4()), INSIDE_A).json()["public_code"]
+    key = str(uuid4())
+
+    def send(kind: str, idempotency_key: str | None = key) -> object:
+        return citizen.post(
+            f"/api/v1/reports/{code}/validations",
+            data={"kind": kind, "device_id": "device-retry"},
+            headers={"Idempotency-Key": idempotency_key} if idempotency_key else None,
+        )
+
+    first, retry = send("STILL_PRESENT"), send("STILL_PRESENT")
+    assert first.status_code == retry.status_code == 201, retry.text  # type: ignore[attr-defined]
+    assert first.json()["id"] == retry.json()["id"]  # type: ignore[attr-defined]
+    conflict = send("APPEARS_CLEAN")
+    assert conflict.status_code == 409  # type: ignore[attr-defined]
+    assert conflict.json()["code"] == "IDEMPOTENCY_CONFLICT"  # type: ignore[attr-defined]
+    # Sin clave sigue valiendo RN-15, y el resumen cuenta un solo aporte.
+    assert send("STILL_PRESENT", None).json()["code"] == "ALREADY_VALIDATED_RECENTLY"  # type: ignore[attr-defined]
+    summary = citizen.get(f"/api/v1/reports/{code}").json()["validation_summary"]
+    assert summary["still_present"] == 1
+
+
 def test_same_device_and_target_are_serialized(app_engine: Engine) -> None:
     """RN-15 bajo carrera: mientras una transacción comprueba y guarda, otra del mismo
     dispositivo y objetivo espera (pg_advisory_xact_lock); otro objetivo no espera."""

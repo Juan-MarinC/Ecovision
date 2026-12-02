@@ -10,6 +10,7 @@ import signal
 import threading
 import time
 
+from ecovision.bootstrap.retention import purge_pseudonyms
 from ecovision.shared.infrastructure.config import get_settings
 from ecovision.shared.infrastructure.db import make_engine
 from ecovision.shared.infrastructure.observability import configure_logging
@@ -41,7 +42,8 @@ def main() -> None:
             if stats:
                 log.info("outbox %s", dict(stats))
             if time.monotonic() - last_purge >= PURGE_EVERY_S:
-                log.info("mantenimiento %s", dict(dispatcher.purge()))
+                purged = dispatcher.purge() + purge_pseudonyms(engine, SystemClock().now())
+                log.info("mantenimiento %s", dict(purged))
                 last_purge = time.monotonic()
         except Exception:
             # Un fallo de infraestructura (p. ej., BD caída) no debe matar el worker.

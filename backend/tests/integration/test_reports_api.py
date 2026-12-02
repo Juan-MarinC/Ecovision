@@ -76,6 +76,12 @@ def purge_territory_data(name: str) -> None:
         )
         for sql, ids in (
             (
+                "DELETE FROM shared.idempotency_keys WHERE resource_id IN (SELECT id FROM"
+                " validation.validations"
+                " WHERE report_id = ANY(:ids) OR critical_point_id = ANY(:ids))",
+                reports + points,
+            ),
+            (
                 "DELETE FROM validation.validations"
                 " WHERE report_id = ANY(:ids) OR critical_point_id = ANY(:ids)",
                 reports + points,

@@ -44,7 +44,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 - ✅ Importación oficial: Tejelo (0504) → Castilla (05). Lo cubre un test de integración, que se omite si los datos no están importados.
 - ✅ Login con Argon2id, cookie y CSRF, y RBAC territorial con tests (Castilla cubre Tejelo, no Robledo). Bloqueo resistente a concurrencia.
 - ✅ Foto con EXIF GPS guardada sin metadatos (test contra SeaweedFS). `UNSUPPORTED_MEDIA_TYPE` → 415 (test). El endpoint de subida llega en F3.
-- 🟡 CI: workflows escritos y todo verificado en local (80 tests, lint, tipos, 6 contratos, pip-audit, licencias, gitleaks, imagen Docker). **No ejecutado en GitHub porque no hay repositorio remoto.**
+- ✅ CI: workflows escritos y verificados en local (80 tests, lint, tipos, 6 contratos, pip-audit, licencias, gitleaks, imagen Docker). En verde en GitHub desde el 2026-12-01.
 - Movido a F3, con justificación en TASKS: UoW/EventBus (primer evento entre módulos), idempotencia, desafío antibots, categorías y proxy. A F4: fuentes, sprites y CORS del mapa.
 **Alcance:** repositorio y monorepo; Docker Compose (PostGIS, almacenamiento S3, API, worker, proxy); esqueleto hexagonal con `shared/` e import-linter; Alembic con schemas y roles; módulo **identity** (login, sesiones, RBAC territorial, CLI del primer admin); módulo **geospatial** (importación de barrios y comunas de Medellín, `locate`); `shared/media` (validación y recodificación de imágenes); `audit`; `outbox` + worker; CI completo.
 **Criterios de aceptación:**

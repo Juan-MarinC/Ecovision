@@ -2,16 +2,19 @@
 estados (RN-31) y contrato de privacidad (solo ubicación aproximada, sin datos de personas)."""
 
 import json
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from ecovision.bootstrap.api import create_app
 from ecovision.modules.geospatial.domain.model import GeoPoint, snap_to_grid
+from ecovision.shared.anti_abuse import PUBLIC_READ_PER_IP
 from ecovision.shared.infrastructure.config import get_settings
+from ecovision.shared.infrastructure.pseudonymize import pseudonymize
 from tests.integration.test_moderation_api import (  # noqa: F401
     moderators,
     staff_client,
@@ -23,6 +26,47 @@ pytestmark = pytest.mark.integration
 BBOX_A = "-30.0,-60.0,-29.9,-59.9"
 # Nada de esto puede aparecer en una respuesta pública (contrato de privacidad, ROADMAP F4).
 FORBIDDEN = ("reporter", "hash", "device", "description", "responsible", "email", "Rosa")
+
+
+def test_public_reads_are_rate_limited_per_ip(app_engine: Engine) -> None:
+    """API_DESIGN §5: 120 lecturas por IP por minuto en mapa, lista, fichas y consulta por
+    código. Los envíos no cuentan: tienen sus propios límites."""
+    salt = uuid4().hex
+    citizen = TestClient(
+        create_app(app_engine, get_settings().model_copy(update={"hash_salt": SecretStr(salt)}))
+    )
+    subject = pseudonymize("testclient", salt.encode())  # la IP que usa TestClient
+    assert subject is not None
+    key, rule = f"{PUBLIC_READ_PER_IP.scope}:{subject.hex()}", PUBLIC_READ_PER_IP
+    start = rule.window_start(datetime.now(UTC))
+    with app_engine.begin() as conn:  # contador ya en el tope, también en la ventana siguiente
+        for window in (start, start + rule.window):
+            conn.execute(
+                text("""INSERT INTO shared.rate_limit_buckets (bucket_key, window_start, count)
+                        VALUES (:k, :w, :n)"""),
+                {"k": key, "w": window, "n": rule.limit},
+            )
+    try:
+        for path in (
+            "/api/v1/map/items",
+            "/api/v1/community/needs-verification",
+            "/api/v1/critical-points/PC-00000000",
+            "/api/v1/reports/EV-00000000",
+        ):
+            r = citizen.get(path)
+            assert r.status_code == 429, path
+            assert r.json()["code"] == "RATE_LIMITED"
+            assert 0 < int(r.headers["retry-after"]) <= 60
+        sent = citizen.post(
+            "/api/v1/reports/EV-00000000/validations",
+            data={"kind": "STILL_PRESENT", "device_id": "device-reads"},
+        )
+        assert sent.status_code == 404  # llega al caso de uso: no lo frena el límite de lecturas
+    finally:
+        with app_engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM shared.rate_limit_buckets WHERE bucket_key = :k"), {"k": key}
+            )
 
 
 def codes(body: dict[str, object], key: str) -> set[str]:

@@ -100,7 +100,13 @@ export const getPlace = (code: string) => request<PlaceDetail>(`/api/v1/critical
 export type ValidationKind = "STILL_PRESENT" | "APPEARS_CLEAN" | "PHOTO_ONLY";
 
 /** Confirmación ciudadana (RN-13: aporta evidencia, nunca cambia el estado). */
-export function validate(kind: "report" | "critical_point", code: string, v: ValidationKind, photo?: Blob) {
+export function validate(
+  kind: "report" | "critical_point",
+  code: string,
+  v: ValidationKind,
+  idempotencyKey: string,
+  photo?: Blob,
+) {
   const form = new FormData();
   form.set("kind", v);
   form.set("device_id", deviceId());
@@ -108,6 +114,7 @@ export function validate(kind: "report" | "critical_point", code: string, v: Val
   const base = kind === "report" ? "reports" : "critical-points";
   return request<{ id: string; message: string }>(`/api/v1/${base}/${encodeURIComponent(code)}/validations`, {
     method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
     body: form,
   });
 }

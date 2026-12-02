@@ -1,6 +1,6 @@
 import { Icon } from "./icons";
 import { useRef, useState } from "react";
-import { ApiError, type Community, type Status, validate, type ValidationKind } from "../api";
+import { ApiError, type Community, OFFLINE, type Status, validate, type ValidationKind } from "../api";
 import { NO_STATUS_COLOR, STATUS_COLORS } from "../status";
 import { compressPhoto } from "../photo";
 import { Alert, Button } from "./ui";
@@ -38,13 +38,18 @@ export function ValidationActions({ kind, code }: { kind: "report" | "critical_p
   const [result, setResult] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
+  // Una clave por tipo hasta que el servidor responda: si se cortó la red, el reintento no duplica.
+  const keys = useRef<Partial<Record<ValidationKind, string>>>({});
 
   const send = async (v: ValidationKind, photo?: Blob) => {
     setBusy(true);
+    const key = (keys.current[v] ??= crypto.randomUUID());
     try {
-      const r = await validate(kind, code, v, photo);
+      const r = await validate(kind, code, v, key, photo);
+      delete keys.current[v];
       setResult({ kind: "info", text: r.message });
     } catch (e) {
+      if ((e as ApiError).code !== OFFLINE) delete keys.current[v];
       setResult({ kind: "error", text: (e as ApiError).message });
     } finally {
       setBusy(false);

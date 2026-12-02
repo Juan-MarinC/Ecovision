@@ -50,3 +50,6 @@ REPORT_PER_IP = RateRule("report-ip", limit=10, window=timedelta(hours=1))
 REPORT_PER_DEVICE = RateRule("report-device", limit=5, window=timedelta(hours=1))
 REPORT_PHOTO_PER_IP = RateRule("report-photo-ip", limit=20, window=timedelta(hours=1))
 VALIDATION_PER_IP = RateRule("validation-ip", limit=30, window=timedelta(hours=1))
+# Mapa, lista, fichas y consulta por código. Varios vecinos pueden compartir IP (CGNAT móvil):
+# revisar con el tráfico del piloto.
+PUBLIC_READ_PER_IP = RateRule("public-read-ip", limit=120, window=timedelta(minutes=1))

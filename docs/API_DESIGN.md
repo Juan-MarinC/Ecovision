@@ -120,6 +120,8 @@ Errores: 413, 415, 422 (`OUT_OF_COVERAGE`, `INVALID_IMAGE`, `CATEGORY_INACTIVE`)
 
 **`POST /api/v1/reports/{code}/validations`** y **`POST /api/v1/critical-points/{code}/validations`** · multipart · `Idempotency-Key` + desafío antibots
 
+**Implementado (2026-12-01):** `Idempotency-Key` aceptada pero opcional, para no romper una PWA vieja que siga en caché (sin ella rige RN-15). Un reintento con la misma clave devuelve el mismo aporte con 201; la misma clave con otros datos da 409 `IDEMPOTENCY_CONFLICT`. La PWA la envía y solo la reutiliza tras un corte de red. El desafío antibots sigue aplazado (DP-10).
+
 | Campo | Tipo | Validación |
 |---|---|---|
 | `kind` | enum | `STILL_PRESENT` \| `APPEARS_CLEAN` \| `PHOTO_ONLY` |
@@ -238,11 +240,11 @@ Errores: 400 (URL inválida), 422 (imagen ilegible), 503 (modelo no cargado). `G
 | Endpoint | Límite por IP hasheada | Por dispositivo |
 |---|---|---|
 | POST /reports | 10 / hora | 5 / hora |
-| POST validations | 60 / hora | 1 por objetivo y tipo cada 24 h |
+| POST validations | 30 / hora | 1 por objetivo y tipo cada 24 h |
 | GET /territories/locate | 60 / min | — |
 | GET /map/* | 120 / min | — |
 | POST /admin/auth/login | 10 / 15 min por IP + bloqueo progresivo por cuenta | — |
 
 Los valores son iniciales, configurables y se revisarán con el tráfico real del piloto.
 
-**Implementado (T-2.12):** login (10 por IP cada 15 min) y `locate` (60 por IP por minuto), con ventana fija en PostgreSQL, respuesta 429 `RATE_LIMITED` y cabecera `Retry-After`. Los límites de reportes y validaciones llegan con sus endpoints en F3/F4.
+**Implementado:** todos los de la tabla, con ventana fija en PostgreSQL, respuesta 429 `RATE_LIMITED` y cabecera `Retry-After`. Además, 20 fotos añadidas por IP y hora. El límite de `GET /map/*` (2026-12-01) cubre todas las lecturas públicas con un solo contador: mapa, lista, «Ayudar a mi comunidad», fichas de lugar, consulta por código y categorías. Los envíos no cuentan para él. Con CGNAT móvil varios vecinos pueden compartir IP: es lo primero que hay que revisar con el tráfico del piloto.

@@ -3,7 +3,7 @@
 from typing import Annotated, Protocol
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, Request, UploadFile, status
+from fastapi import APIRouter, File, Form, Header, Request, UploadFile, status
 from pydantic import BaseModel
 
 from ecovision.modules.validation.domain.model import TargetType, ValidationKind
@@ -23,6 +23,7 @@ class ValidationGateway(Protocol):
         photo: bytes | None,
         device_id: str,
         ip: str | None,
+        idempotency_key: UUID | None = None,
     ) -> UUID: ...
 
 
@@ -41,6 +42,7 @@ def build_router(gateway: ValidationGateway) -> APIRouter:
         kind: ValidationKind,
         device_id: str,
         photo: UploadFile | None,
+        idempotency_key: UUID | None,
     ) -> SubmittedOut:
         new_id = gateway.submit(
             target_type,
@@ -49,9 +51,11 @@ def build_router(gateway: ValidationGateway) -> APIRouter:
             photo=photo.file.read(MAX_UPLOAD_BYTES) if photo else None,
             device_id=device_id,
             ip=request.client.host if request.client else None,
+            idempotency_key=idempotency_key,
         )
         return SubmittedOut(id=new_id, message=THANKS)
 
+    # Idempotency-Key opcional: un reintento con la misma clave devuelve el mismo aporte.
     @router.post(
         "/reports/{code}/validations",
         response_model=SubmittedOut,
@@ -63,8 +67,9 @@ def build_router(gateway: ValidationGateway) -> APIRouter:
         kind: Annotated[ValidationKind, Form()],
         device_id: Annotated[str, Form(min_length=8, max_length=100)],
         photo: Annotated[UploadFile | None, File()] = None,
+        idempotency_key: Annotated[UUID | None, Header()] = None,
     ) -> SubmittedOut:
-        return _submit(request, TargetType.REPORT, code, kind, device_id, photo)
+        return _submit(request, TargetType.REPORT, code, kind, device_id, photo, idempotency_key)
 
     @router.post(
         "/critical-points/{code}/validations",
@@ -77,7 +82,10 @@ def build_router(gateway: ValidationGateway) -> APIRouter:
         kind: Annotated[ValidationKind, Form()],
         device_id: Annotated[str, Form(min_length=8, max_length=100)],
         photo: Annotated[UploadFile | None, File()] = None,
+        idempotency_key: Annotated[UUID | None, Header()] = None,
     ) -> SubmittedOut:
-        return _submit(request, TargetType.CRITICAL_POINT, code, kind, device_id, photo)
+        return _submit(
+            request, TargetType.CRITICAL_POINT, code, kind, device_id, photo, idempotency_key
+        )
 
     return router

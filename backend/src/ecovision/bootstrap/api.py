@@ -4,7 +4,7 @@ import re
 import uuid
 from collections.abc import Awaitable, Callable
 
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
 
@@ -40,7 +40,7 @@ from ecovision.modules.monitoring.api.admin_router import (
 from ecovision.modules.reports.api.admin_router import build_admin_router
 from ecovision.modules.reports.api.router import build_router as reports_router
 from ecovision.modules.validation.api.router import build_router as validation_router
-from ecovision.shared.anti_abuse import LOCATE_PER_IP, enforce
+from ecovision.shared.anti_abuse import LOCATE_PER_IP, PUBLIC_READ_PER_IP, RateRule, enforce
 from ecovision.shared.infrastructure.config import Settings, get_settings
 from ecovision.shared.infrastructure.db import database_is_ready, make_engine
 from ecovision.shared.infrastructure.observability import request_id_var
@@ -120,12 +120,22 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
 
     salt = settings.hash_salt.get_secret_value().encode()
 
-    def locate(lat: float, lon: float, ip: str | None) -> TerritoryPath:
+    def limit_ip(rule: RateRule, ip: str | None) -> None:
         subject = pseudonymize(ip, salt)
         # Sin IP conocida no se usa un contador compartido: bloquearía a todos los ciudadanos.
         if subject is not None:
             with db.begin() as conn:
-                enforce(SqlRateCounter(conn), LOCATE_PER_IP, subject.hex(), SystemClock().now())
+                enforce(SqlRateCounter(conn), rule, subject.hex(), SystemClock().now())
+
+    def public_read_limit(request: Request) -> None:
+        """API_DESIGN §5. Solo lecturas: los envíos de cada router tienen sus propios límites."""
+        if request.method in ("GET", "HEAD"):
+            limit_ip(PUBLIC_READ_PER_IP, request.client.host if request.client else None)
+
+    public_reads = [Depends(public_read_limit)]
+
+    def locate(lat: float, lon: float, ip: str | None) -> TerritoryPath:
+        limit_ip(LOCATE_PER_IP, ip)
         with db.connect() as conn:
             use_case = LocatePoint(
                 PostgisTerritoryRepository(conn), settings.territory_gap_tolerance_m
@@ -151,8 +161,10 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
         settings.public_location_cell_m,
         settings.media_public_bucket,
     )
-    app.include_router(reports_router(reports))
-    app.include_router(public_map_router(PublicMap(db, settings.media_public_bucket)))
+    app.include_router(reports_router(reports), dependencies=public_reads)
+    app.include_router(
+        public_map_router(PublicMap(db, settings.media_public_bucket)), dependencies=public_reads
+    )
     validations = SqlValidationGateway(db, storage, salt, settings.media_private_bucket)
     app.include_router(validation_router(validations))
     staff = session_dependency(identity)

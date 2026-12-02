@@ -76,7 +76,7 @@ Detalladas en `ARCHITECTURE.md` §9 y ADR-0011. En resumen: reportes sin registr
 - [ ] Correo exclusivo del proyecto y dirección de notificaciones definidos para la política.
 - [ ] Política de tratamiento, aviso de privacidad y términos de uso revisados por un abogado y publicados.
 - [ ] Hosting elegido con su análisis de transferencia o transmisión internacional (ADR-0013).
-- [ ] Retenciones definidas y purgas automatizadas con tests.
+- [ ] Retenciones definidas y purgas automatizadas con tests. *Parcial (2026-12-01):* el worker borra el hash de IP a los 30 días y el de dispositivo a los 90 en reportes, aportes y sesiones (`bootstrap/retention.py`, con test), además de las claves de idempotencia vencidas. Faltan fotos, ubicación exacta y reportes, que dependen de Q-14. El hash de IP del personal en la auditoría se conserva con ella, porque es append-only.
 - [ ] Procedimientos del §4 documentados y con responsable asignado.
 - [ ] Prueba de restauración de copias de seguridad.
 - [ ] Revisión de seguridad (OWASP ASVS nivel 1 como referencia mínima) sin hallazgos críticos abiertos.
