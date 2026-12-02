@@ -235,6 +235,17 @@ La importación de territorios se hace por **CLI**, no por API (ver `DATABASE_DE
 ```
 Errores: 400 (URL inválida), 422 (imagen ilegible), 503 (modelo no cargado). `GET /v1/model` devuelve la información del modelo cargado. `GET /health` comprueba que el servicio responde.
 
+**Implementado (2026-12-02, paso 1 de F5a), en `ai-engine/`:**
+- **Qué responde:** de momento solo calidad de la foto, con el modelo `calidad-pillow 1`, `detections: []` y `summary: null`. El detector (ADR-0007) llenará esos dos campos sin cambiar el contrato.
+- **Campos que cambian respecto al diseño:** `quality.issues` (`BLURRY`, `DARK`, `OVEREXPOSED`, `SMALL`) y `timings_ms` (`fetch`, `analysis`) son nuevos; `tasks` no se usa.
+- **Errores:**
+  - 401: token de servicio inválido;
+  - 400: la URL no es del almacenamiento configurado (`AI_ALLOWED_IMAGE_ORIGIN`; sin redirecciones);
+  - 422: imagen ilegible o de más de 12 MB o 40 MP. El backend la registra como `FAILED` y no reintenta;
+  - 502: no se pudo leer del almacenamiento. El outbox reintenta con una URL nueva.
+- **Pendiente:** `GET /v1/model` y el 503 llegan con el detector.
+- **En el panel:** el worker guarda cada resultado en `detection.image_analyses`, y el moderador lo ve como «Sugerencia automática» en `photos[].analysis` de `GET /admin/reports/{id}`. Ninguna respuesta pública lo incluye.
+
 ## 5. Límites de frecuencia iniciales [H]
 
 | Endpoint | Límite por IP hasheada | Por dispositivo |

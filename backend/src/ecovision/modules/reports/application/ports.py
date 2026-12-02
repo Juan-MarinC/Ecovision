@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from ecovision.modules.reports.domain.model import (
@@ -271,6 +272,8 @@ class ModerationDetail:
     report: AdminReport
     nearby_reports: tuple[NearbyReport, ...]
     nearby_points: tuple[NearbyPointView, ...]
+    # Sugerencia automática por foto (modo sombra). La añade el composition root desde detection.
+    photo_analyses: Mapping[UUID, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

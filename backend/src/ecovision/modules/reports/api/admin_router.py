@@ -66,6 +66,8 @@ class PhotoOut(BaseModel):
     id: UUID
     url: str
     moderation_status: str
+    # «Sugerencia automática» del ai-engine (modo sombra): orienta, nunca decide.
+    analysis: dict[str, Any] | None = None
 
 
 class HistoryOut(BaseModel):
@@ -202,6 +204,7 @@ def build_admin_router(gateway: ModerationGateway, auth: Callable[..., Any]) -> 
                     id=p.media_id,
                     url=f"/api/v1/admin/reports/{r.id}/photos/{p.media_id}",
                     moderation_status=p.moderation_status,
+                    analysis=dict(a) if (a := d.photo_analyses.get(p.media_id)) else None,
                 )
                 for p in r.photos
             ],

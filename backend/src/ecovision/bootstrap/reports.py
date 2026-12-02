@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Engine
 from sqlalchemy.exc import IntegrityError
 
+from ecovision.bootstrap.detection import citizen_photo_stored
 from ecovision.bootstrap.media import public_urls
 from ecovision.modules.geospatial.application.use_cases import LocatePoint
 from ecovision.modules.geospatial.domain.model import (
@@ -51,6 +52,7 @@ from ecovision.shared.anti_abuse import (
     enforce,
 )
 from ecovision.shared.infrastructure.media_repository_sql import SqlMediaRepository
+from ecovision.shared.infrastructure.outbox_sql import SqlOutboxWriter
 from ecovision.shared.infrastructure.pillow_sanitizer import PillowSanitizer
 from ecovision.shared.infrastructure.pseudonymize import pseudonymize
 from ecovision.shared.infrastructure.rate_counter_sql import SqlRateCounter
@@ -89,11 +91,15 @@ class PrivatePhotoStore:
     storage: S3Storage
     bucket: str
     clock: Clock
+    analyze: bool = False  # fotos de ciudadanos: las analiza el ai-engine en modo sombra
 
     def store(self, raw: bytes) -> UUID:
-        return StoreUploadedImage(
+        media_id = StoreUploadedImage(
             PillowSanitizer(), self.storage, SqlMediaRepository(self.conn), self.clock, self.bucket
         ).execute(raw)
+        if self.analyze:  # en la misma transacción: sin foto guardada no hay evento
+            SqlOutboxWriter(self.conn).add(citizen_photo_stored(media_id, self.clock.now()))
+        return media_id
 
 
 @dataclass
@@ -163,7 +169,7 @@ class SqlReportsGateway:
             result = SubmitReport(
                 SqlCategoryCatalog(conn),
                 GeoLocator(conn, self.gap_tolerance_m, self.public_cell_m),
-                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock),
+                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock, analyze=True),
                 reports,
                 SqlIdempotencyStore(conn),
                 self.clock,
@@ -210,6 +216,6 @@ class SqlReportsGateway:
         with self.engine.begin() as conn:
             AddReporterPhoto(
                 PostgresReportRepository(conn),
-                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock),
+                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock, analyze=True),
                 self.clock,
             ).execute(code, reporter_token, photo)

@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import Connection, Engine
 
 from ecovision.bootstrap.rbac import require_in_territory, territory_scope
+from ecovision.modules.detection.infrastructure.postgres import SqlAnalysisRepository
 from ecovision.modules.identity.application.use_cases import AuthenticatedSession
 from ecovision.modules.identity.domain.model import Permission
 from ecovision.modules.monitoring.application.use_cases import (
@@ -100,6 +101,7 @@ class SqlModerationGateway:
                     NearbyPointView(p.id, p.public_code, p.status.value, p.distance_m)
                     for p in points
                 ),
+                SqlAnalysisRepository(conn).latest_for([p.media_id for p in report.photos]),
             )
 
     def photo(

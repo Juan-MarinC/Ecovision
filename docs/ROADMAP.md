@@ -87,7 +87,7 @@ F1 Arquitectura ─► F2 Infra+Backend ─► F3 Portal ciudadano ─► F4 Map
 > ⚠️ **Ajuste 2:** el documento sitúa el piloto en la fase 8. Se propone un **piloto temprano** con el MVP porque la IA necesita fotos locales (no hay datasets colombianos) y el uso real valida los supuestos de UX antes de invertir en IA o satélite. La decisión es del equipo.
 
 ## F5 — Inteligencia artificial ⚠️ (dividida en dos tramos)
-**F5a — Línea base en modo sombra** (en paralelo con F8a). **Depende de:** F4 y la puerta G2 (ADR-0007, DP-4).
+**F5a — Línea base en modo sombra** (en paralelo con F8a). **Depende de:** F4 y la puerta G2 (ADR-0007, DP-4). **Estado (2026-12-02):** la tubería está hecha (T-5.1): motor, módulo detection, evento, worker y «Sugerencia automática» con la calidad de la foto. Falta el detector (T-5.2 y T-5.3), que espera el permiso de descargas y la decisión sobre la GPU y el dataset, y el conjunto de prueba local (T-5.4, bloqueado por G4).
 - `ai-engine` sin estado, módulo **detection**, outbox → análisis; resultados visibles solo para moderadores.
 - Candidato principal: RF-DETR Nano a Large (Apache-2.0 en código y pesos). Comparación: D-FINE con checkpoints entrenados solo con COCO. **Ultralytics excluido.** Ajuste con datasets de licencia verificada.
 - **Aceptación:** contrato HTTP probado; si el motor está caído, el flujo ciudadano sigue funcionando (test); se guarda la versión del modelo en cada resultado; las métricas sobre un conjunto de prueba local inicial (≥ N imágenes etiquetadas **[H]**) quedan publicadas en el repositorio.

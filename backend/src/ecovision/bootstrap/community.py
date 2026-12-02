@@ -102,7 +102,7 @@ class SqlValidationGateway:
             validation_id = SubmitValidation(
                 PublicTargets(conn, self.clock),
                 PostgresValidationRepository(conn),
-                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock),
+                PrivatePhotoStore(conn, self.storage, self.bucket, self.clock, analyze=True),
                 self.clock,
             ).execute(
                 target_type,

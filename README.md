@@ -11,6 +11,7 @@ Empieza en pequeño, con un piloto en el barrio Tejelo (comuna 5, Castilla).
 - **Portal ciudadano** (`frontend/citizen-web`). Una web que se puede instalar en el celular para reportar, ver el mapa del barrio y consultar un reporte con su código. No pide cuenta y está pensada para leerse bien con lector de pantalla y con letra grande.
 - **Panel del equipo** (`frontend/admin-web`). Para revisar reportes, desenfocar caras o placas antes de que una foto se publique, seguir cada lugar y sus limpiezas, y dar de alta al personal.
 - **API** (`backend/`). FastAPI sobre PostgreSQL con PostGIS. Está organizada por módulos (reportes, validación, monitoreo, intervenciones, analítica…) y unas reglas automáticas impiden que un módulo use por dentro las piezas de otro.
+- **Motor de IA** (`ai-engine/`). Un servicio aparte que revisa cada foto que llega y le deja al equipo una sugerencia: si se ve borrosa, oscura o muy pequeña. Nunca decide nada ni se muestra al ciudadano. El detector de basura todavía no está; ver la fase F5 en [`docs/TASKS.md`](docs/TASKS.md).
 
 ## Sobre la privacidad
 

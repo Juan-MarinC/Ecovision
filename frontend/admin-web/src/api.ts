@@ -178,10 +178,18 @@ export type ReportDetail = {
   critical_point_id: string | null;
   duplicate_of_code: string | null;
   info_request: string | null;
-  photos: { id: string; url: string; moderation_status: "PENDING" | "APPROVED" | "REJECTED" }[];
+  photos: { id: string; url: string; moderation_status: "PENDING" | "APPROVED" | "REJECTED"; analysis?: PhotoAnalysis | null }[];
   history: { from_status: string | null; to_status: string; actor_type: string; reason_code: string | null; at: string }[];
   duplicate_candidates: { id: string; public_code: string; status: ReportStatus; submitted_at: string; distance_m: number }[];
   nearby_points: { id: string; public_code: string; status: string; distance_m: number; suggested_mode: "LINK" | "REOPEN" }[];
+};
+
+/** «Sugerencia automática» del ai-engine (modo sombra): orienta al moderador, nunca decide. */
+export type PhotoAnalysis = {
+  status: "COMPLETED" | "FAILED";
+  model: string | null;
+  quality: { issues?: string[]; width?: number; height?: number } | null;
+  detections: { label: string; confidence: number }[];
 };
 
 export const getReport = (id: string) => request<ReportDetail>(`/api/v1/admin/reports/${id}`);

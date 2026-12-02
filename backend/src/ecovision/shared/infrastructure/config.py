@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     media_public_bucket: str = "media-public"
     # [H] Tamaño de la celda para la ubicación pública aproximada (Q-15 pendiente).
     public_location_cell_m: float = 50.0
+    # Motor de IA (ADR-0003); solo lo usa el worker. Sin URL no se analizan fotos: los eventos
+    # esperan en el outbox y se procesan cuando se configure.
+    ai_engine_url: str | None = None
+    ai_engine_token: SecretStr | None = None
 
 
 @lru_cache

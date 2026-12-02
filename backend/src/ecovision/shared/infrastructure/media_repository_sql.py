@@ -36,6 +36,15 @@ class SqlMediaRepository:
             },
         )
 
+    def original_location(self, media_id: UUID) -> tuple[str, str] | None:
+        """(bucket, clave) de la foto privada saneada."""
+        row = self._conn.execute(
+            text("""SELECT bucket, object_key FROM media.media_objects
+                    WHERE id = :id AND kind = 'ORIGINAL_SANITIZED'"""),
+            {"id": media_id},
+        ).one_or_none()
+        return (row.bucket, row.object_key) if row else None
+
     # --- Moderación (ADR-0011) ---------------------------------------------------------------
 
     def for_moderation(self, media_id: UUID) -> MediaRecord | None:

@@ -68,6 +68,15 @@ describe("verificación de un reporte", () => {
     expect(await screen.findByAltText("Foto 1 del reporte EV-7K3M9Q2A")).toBeInTheDocument();
     expect(screen.getByText("Sin moderar (privada)")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Aprobar y publicar" })).toBeEnabled();
+    expect(screen.queryByText(/Sugerencia automática/)).not.toBeInTheDocument(); // aún sin análisis
+  });
+
+  it("muestra la sugerencia automática de calidad bajo cada foto (modo sombra)", async () => {
+    const analysis = { status: "COMPLETED", model: "calidad-pillow 1", quality: { issues: ["BLURRY", "DARK"] }, detections: [] };
+    respond([{ ...DETAIL, photos: [{ ...DETAIL.photos[0], analysis }] }]);
+    render(<ReportDetail id={DETAIL.id} />);
+    const hint = await screen.findByText(/Sugerencia automática/);
+    expect(hint.parentElement).toHaveTextContent("Sugerencia automática: la foto se ve borrosa y está oscura.");
   });
 });
 

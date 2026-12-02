@@ -74,10 +74,29 @@ services:
   worker:
     image: ecovision-backend:local
     restart: unless-stopped
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      # Solo el worker habla con el motor de IA; la API no necesita el token.
+      AI_ENGINE_URL: http://ai-engine:8080
+      AI_ENGINE_TOKEN: ${AI_ENGINE_TOKEN:?}
     command: ["python", "-m", "ecovision.bootstrap.worker"]
     depends_on:
       migrate: { condition: service_completed_successfully }
+
+  # Motor de IA (ADR-0003): sin base de datos ni puertos publicados. Lee las fotos solo por URL
+  # prefirmada del almacenamiento propio.
+  ai-engine:
+    build: ./ai-engine
+    image: ecovision-ai-engine:local
+    restart: unless-stopped
+    environment:
+      AI_ENGINE_TOKEN: ${AI_ENGINE_TOKEN:?}
+      AI_ALLOWED_IMAGE_ORIGIN: http://storage:8333
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
 
   # Proxy: PWA ciudadana + /api + /tiles en un solo origen (http://127.0.0.1:58080 en local).
   proxy:

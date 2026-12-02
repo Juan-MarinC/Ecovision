@@ -5,6 +5,7 @@ import {
   type Decision,
   getReport,
   moderatePhoto,
+  type PhotoAnalysis,
   type ReportDetail as Detail,
   startReview,
 } from "../api";
@@ -21,6 +22,30 @@ const REJECT_REASONS: [string, string][] = [
 ];
 const REASON_LABEL = new Map<string, string>(REJECT_REASONS); // el historial muestra el motivo, no su código
 const PHOTO_STATUS = { PENDING: "Sin moderar (privada)", APPROVED: "Aprobada (pública)", REJECTED: "Rechazada" };
+const QUALITY_ISSUES: Record<string, string> = {
+  BLURRY: "se ve borrosa",
+  DARK: "está oscura",
+  OVEREXPOSED: "tiene demasiada luz",
+  SMALL: "es muy pequeña",
+};
+const AND = new Intl.ListFormat("es", { type: "conjunction" });
+
+/** Modo sombra (ADR-0003): orienta al moderador, nunca decide ni se muestra al ciudadano. */
+function AutomaticHint({ analysis }: { analysis?: PhotoAnalysis | null }) {
+  if (!analysis) return null;
+  const issues = analysis.quality?.issues ?? [];
+  const text =
+    analysis.status === "FAILED"
+      ? "no se pudo analizar esta foto."
+      : issues.length
+        ? `la foto ${AND.format(issues.map((i) => QUALITY_ISSUES[i] ?? i))}.`
+        : "foto nítida y con buena luz.";
+  return (
+    <span className="mt-1 block text-sm text-muted">
+      <span className="font-semibold">Sugerencia automática:</span> {text}
+    </span>
+  );
+}
 
 /** Pantalla 3 del panel (UX §5): verificar y decidir. Cada decisión lleva la versión vista
  * (If-Match) y queda en el historial y la auditoría. */
@@ -57,7 +82,12 @@ export function ReportDetail({ id }: { id: string }) {
                   key={p.id}
                   photo={p}
                   alt={`Foto ${i + 1} del reporte ${r.public_code}`}
-                  caption={<span className="text-sm">{PHOTO_STATUS[p.moderation_status]}</span>}
+                  caption={
+                    <>
+                      <span className="text-sm">{PHOTO_STATUS[p.moderation_status]}</span>
+                      <AutomaticHint analysis={p.analysis} />
+                    </>
+                  }
                   busy={busy}
                   act={act}
                   approveLabel="Aprobar y publicar"

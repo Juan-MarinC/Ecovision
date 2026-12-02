@@ -83,6 +83,11 @@ test.describe("ciclo de vida completo", () => {
     await admin.getByLabel("Contraseña").fill(seed.password);
     await admin.getByRole("button", { name: "Entrar" }).click();
     await admin.getByRole("link", { name: first }).click();
+    // Modo sombra (F5a): el worker pasa la foto al ai-engine y la sugerencia aparece en segundos.
+    await expect(async () => {
+      await admin.reload();
+      await expect(admin.getByText(/Sugerencia automática:/)).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
     await admin.getByRole("button", { name: "Aprobar y publicar" }).click();
     await expect(admin.getByText("Foto aprobada: ya es pública.")).toBeVisible();
     await admin.getByRole("button", { name: "Empezar revisión" }).click();

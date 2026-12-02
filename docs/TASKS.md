@@ -84,4 +84,27 @@ Estados: `Hecha` · `En curso` · `Pendiente` · `Bloqueada (motivo)`. Las tarea
 | T-4.9 | E2E del ciclo de vida completo y tests de contrato de privacidad | T-4.5, T-4.7 | Hecha: `frontend/admin-web/e2e/lifecycle.spec.ts` recorre el ciclo con las dos interfaces reales contra el stack completo tras el proxy (sin simular la API): un ciudadano en móvil con GPS simulado reporta desde la PWA; un moderador acepta desde el panel, aprueba la foto, registra, inicia y termina la limpieza con foto de después y la verifica; el ciudadano ve «Limpieza verificada» con la foto (sin el nombre del responsable, con axe); un nuevo reporte se acepta reabriendo el punto y la ficha muestra la reincidencia. Datos sintéticos con `e2e/seed.py` (territorio en el Atlántico sur y un moderador con contraseña aleatoria), que corre dentro del contenedor de la API y lo borra todo al terminar, incluidos los objetos del almacenamiento. Corre en la CI. Contratos de privacidad: en los tests de integración del backend (mapa, lista, ficha y consulta). Nota: las fichas públicas se cachean 30 s, así que quien acaba de verla puede ver el estado anterior durante ese tiempo. |
 | T-4.10 | Staging en la etapa 1 de ADR-0013 (solo datos sintéticos) + copia de seguridad y restauración probadas | T-4.9, T-1.14 (G3b) |
 
-Las tareas de F5 a F8 se detallarán al cerrar F4. F8a requiere la puerta G4.
+## F5a — IA en modo sombra
+
+Adelantada en paralelo al cierre de F4 por pedido del responsable (2026-12-02). G2 ya está superada.
+
+| ID | Tarea | Depende | Estado |
+|---|---|---|---|
+| T-5.1 | Tubería en modo sombra: `ai-engine` sin estado + módulo `detection` + evento desde el outbox + «Sugerencia automática» en el panel | T-4.7 | **Hecha (2026-12-02).** Detalle en las notas de abajo. |
+| T-5.2 | Adaptador del detector (RF-DETR Nano-Large, ADR-0007) y comparación con D-FINE solo COCO | T-5.1 | Pendiente: necesita permiso para descargar PyTorch, `rfdetr` y los pesos (1-2 GB). Con los pesos COCO no reconoce bolsas ni montones. |
+| T-5.3 | Ajuste fino con un dataset de residuos de licencia verificada (TACO: confirmar la licencia en la fuente oficial) | T-5.2 | Pendiente: decisión del responsable sobre la GPU (el equipo local no tiene NVIDIA) y el dataset |
+| T-5.4 | Conjunto de prueba local congelado (≥ N fotos etiquetadas **[H]**) y métricas publicadas | T-5.2 | Bloqueada (G4: necesita fotos reales del piloto) |
+| T-5.5 | Tarjeta del modelo (código, pesos con hash, licencias, datasets) y control de licencias de las dependencias del `ai-engine` en CI (ADR-0007 §5-6) | T-5.2 | Pendiente: llega con el detector. Hoy el motor solo usa FastAPI, Uvicorn y Pillow, ya aprobadas en el backend. |
+
+**Notas de T-5.1:**
+- **Motor (`ai-engine/`):** FastAPI con Pillow, sin base de datos ni puertos publicados y con un token de servicio. Lee la foto por URL prefirmada de 5 minutos y solo desde el almacenamiento propio, sin seguir redirecciones. Mide nitidez (varianza del Laplaciano), brillo y tamaño. Los umbrales **[H]** están probados con la foto de Castilla, pero no calibrados con fotos del piloto.
+- **Disparo:** las fotos de ciudadanos (reporte, foto añadida y confirmación con foto) escriben el evento `media.citizen_photo_stored` en la misma transacción. Es un solo evento en lugar de los tres de DOMAIN_MODEL §4, porque a detection solo le importa la foto. Las fotos del personal no se analizan.
+- **Worker:** el handler llama al motor y guarda el resultado en `detection.image_analyses` con modelo y versión (migración 0017). Si el motor está caído, el outbox reintenta con espera; si la foto es ilegible, el resultado queda como `FAILED`. Sin `AI_ENGINE_URL`, los eventos esperan.
+- **Panel:** «Sugerencia automática» bajo cada foto de la ficha del reporte. Nunca cambia estados ni sale en respuestas públicas (test).
+- **Tests:**
+  - motor: 5 tests (calidad, contrato, token, origen, ilegible y almacenamiento caído);
+  - backend: 7 unitarios y 3 de integración, con un motor simulado que descarga la URL prefirmada real;
+  - el e2e del ciclo de vida comprueba la sugerencia con el motor real tras el proxy.
+- **CI:** workflow `ai-engine.yml`.
+
+Las tareas de F5b a F8 se detallarán más adelante. F8a requiere la puerta G4.
