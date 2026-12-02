@@ -4,10 +4,9 @@ import { BeforeAfter } from "../components/BeforeAfter";
 import { CommunitySummary, StatusBadge, ValidationActions } from "../components/community";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { Alert, Heading, LinkButton } from "../components/ui";
+import { longDate, longDateTime } from "../format";
 import { NO_STATUS_COLOR, STATUS_COLORS } from "../status";
 
-const DATE = new Intl.DateTimeFormat("es-CO", { dateStyle: "long" });
-const DATE_TIME = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short" });
 
 function Photos({ urls, alt }: { urls: string[]; alt: string }) {
   if (!urls.length) return null;
@@ -43,7 +42,7 @@ export function PlacePage({ code }: { code: string }) {
   const resolved = place.status.code === "RESOLVED";
   return (
     <div className="space-y-8">
-      <Heading lead={`${place.territory.neighborhood}, ${place.territory.commune}. Reportado por primera vez el ${DATE.format(new Date(place.first_reported_at))}.`}>
+      <Heading lead={`${place.territory.neighborhood}, ${place.territory.commune}. Reportado por primera vez el ${longDate(place.first_reported_at)}.`}>
         {place.category?.name ?? "Lugar con residuos"}
       </Heading>
       <p className="status-banner" style={{ borderLeftColor: STATUS_COLORS[place.status.color] ?? NO_STATUS_COLOR }}>
@@ -85,8 +84,8 @@ export function PlacePage({ code }: { code: string }) {
                   {iv.status}
                   {iv.organization && `, a cargo de ${iv.organization}`}
                 </p>
-                {iv.started_at && <p>Empezó el {DATE.format(new Date(iv.started_at))}</p>}
-                {iv.completed_at && <p>Terminó el {DATE.format(new Date(iv.completed_at))}</p>}
+                {iv.started_at && <p>Empezó el {longDate(iv.started_at)}</p>}
+                {iv.completed_at && <p>Terminó el {longDate(iv.completed_at)}</p>}
                 {iv.photos_before.length > 0 && iv.photos_after.length > 0 ? (
                   <>
                     <BeforeAfter before={iv.photos_before[0]} after={iv.photos_after[0]} />
@@ -111,7 +110,7 @@ export function PlacePage({ code }: { code: string }) {
           {place.history.map((h) => (
             <li key={h.at + h.label}>
               <span className="block font-semibold">{h.label}</span>
-              <span className="block note">{DATE_TIME.format(new Date(h.at)).replace(/\s([ap])\.\s?m\./, " $1. m.") /* «10:00 p. m.» no se parte entre líneas */}</span>
+              <span className="block note">{longDateTime(h.at)}</span>
             </li>
           ))}
         </ol>

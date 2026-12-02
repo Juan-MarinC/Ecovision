@@ -1,8 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, login, type Me } from "../api";
-import { Alert, Button, Heading } from "../ui";
-
-const INPUT = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
+import { Alert, Button, FIELD as INPUT, Heading } from "../ui";
 
 export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
   const [error, setError] = useState<string | null>(null);

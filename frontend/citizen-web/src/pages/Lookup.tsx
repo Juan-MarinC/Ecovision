@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { ApiError, getReport, type PublicReport } from "../api";
 import { CommunitySummary, StatusBadge, ValidationActions } from "../components/community";
 import { Alert, Heading, LinkButton } from "../components/ui";
+import { longDateTime } from "../format";
 import { NO_STATUS_COLOR, STATUS_COLORS } from "../status";
 
-const DATE = new Intl.DateTimeFormat("es-CO", { dateStyle: "long", timeStyle: "short" });
 
 /** Pantalla 6 (UX §4): estado e historial públicos, sin cuenta. */
 export function Lookup({ code }: { code: string }) {
@@ -69,7 +69,7 @@ export function Lookup({ code }: { code: string }) {
           {report.history.map((h) => (
             <li key={h.at + h.label}>
               <span className="block font-semibold">{h.label}</span>
-              <span className="block note">{DATE.format(new Date(h.at)).replace(/\s([ap])\.\s?m\./, " $1. m.") /* «10:00 p. m.» no se parte entre líneas */}</span>
+              <span className="block note">{longDateTime(h.at)}</span>
             </li>
           ))}
         </ol>

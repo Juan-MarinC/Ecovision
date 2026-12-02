@@ -14,9 +14,8 @@ import {
   type StaffRole,
   type TerritoryOption,
 } from "../api";
-import { Alert, Button, DATE_TIME, Heading } from "../ui";
+import { Alert, Button, DATE_TIME, FIELD, Heading } from "../ui";
 
-const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
 const ROLE: Record<StaffRole, string> = {
   ADMIN: "Administración",
   MODERATOR: "Moderación",

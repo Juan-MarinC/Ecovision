@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useActions } from "../actions";
 import { ModeratedPhoto } from "../BlurEditor";
 import {
@@ -12,7 +12,7 @@ import {
   type PointDetail as Detail,
   verifyCleanup,
 } from "../api";
-import { Alert, Button, DATE_TIME, Heading, Link, POINT_STATUS } from "../ui";
+import { Alert, Button, DATE_TIME, FIELD, Heading, Link, Panel, POINT_STATUS } from "../ui";
 
 const INTERVENTION_STATUS = { PLANNED: "Programada", IN_PROGRESS: "En curso", COMPLETED: "Terminada", CANCELLED: "Cancelada" };
 const PHASE = { BEFORE: "Antes", AFTER: "Después" };
@@ -28,16 +28,6 @@ const REASON: Record<string, string> = {
   REOPEN: "reabierto",
   RECURRENCE: "el problema volvió",
 };
-const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="space-y-3 rounded-xl bg-white p-4 shadow">
-      <h2 className="text-lg font-bold">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 const fields = (handler: (form: FormData, el: HTMLFormElement) => void) => (e: FormEvent<HTMLFormElement>) => {
   e.preventDefault();

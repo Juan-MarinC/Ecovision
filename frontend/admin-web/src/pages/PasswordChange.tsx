@@ -1,8 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { type ApiError, changePassword } from "../api";
-import { Alert, Button, Heading } from "../ui";
-
-const INPUT = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
+import { Alert, Button, FIELD as INPUT, Heading } from "../ui";
 
 /** Cambiar la contraseña (ADR-0008). Obligatorio al entrar con una temporal (`forced`); también
  * desde «Mi cuenta». Al cambiarla se cierran las demás sesiones. */

@@ -61,15 +61,17 @@ descargado. Script en el scratchpad de la sesión, no versionado.
 
 ## 4. Capturas
 
+En `prototypes/screenshots/`, en WebP (calidad 82). Desde el 2026-12-01 reemplazan a los PNG originales, que ocupaban 6,3 MB frente a 1,3 MB y siguen en el historial de git.
+
 | Archivo | Muestra |
 |---|---|
-| `desktop-ladrillo-completa.png`, `mobile-ladrillo-completa.png` | Página completa en «Ladrillo y cal» (estado final) |
-| `desktop-ladera-hero.png`, `desktop-guayacan-hero.png`, `mobile-ladera-hero.png`, `mobile-guayacan-hero.png` | Primer pantallazo en las otras dos paletas |
-| `desktop-hero-barrido-380ms.png` | El barrido del titular a mitad de recorrido |
-| `desktop-botones-sello-hover-110ms.png` | Sello en mitad del giro de la etiqueta |
-| `desktop-botones-apertura-hover.png`, `-200ms.png`, `-abierta.png` | Enlace convertido en botón, apertura en curso y panel abierto |
-| `desktop-hilo-scroll.png` | El hilo a medio dibujar |
-| `desktop-hello-paso2.png` | Segundo paso del reporte conversacional |
+| `desktop-ladrillo-completa.webp`, `mobile-ladrillo-completa.webp` | Página completa en «Ladrillo y cal» (estado final) |
+| `desktop-ladera-hero.webp`, `desktop-guayacan-hero.webp`, `mobile-ladera-hero.webp`, `mobile-guayacan-hero.webp` | Primer pantallazo en las otras dos paletas |
+| `desktop-hero-barrido-380ms.webp` | El barrido del titular a mitad de recorrido |
+| `desktop-botones-sello-hover-110ms.webp` | Sello en mitad del giro de la etiqueta |
+| `desktop-botones-apertura-hover.webp`, `-200ms.webp`, `-abierta.webp` | Enlace convertido en botón, apertura en curso y panel abierto |
+| `desktop-hilo-scroll.webp` | El hilo a medio dibujar |
+| `desktop-hello-paso2.webp` | Segundo paso del reporte conversacional |
 
 ## 5. Limitaciones
 

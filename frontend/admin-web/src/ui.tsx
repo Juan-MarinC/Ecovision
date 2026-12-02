@@ -54,6 +54,19 @@ export function Heading({ children }: { children: ReactNode }) {
   );
 }
 
+/** Clases de los campos de formulario del panel (texto, selección, área). */
+export const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
+
+/** Bloque blanco con título: agrupa una parte de una ficha. */
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-3 rounded-xl bg-white p-4 shadow">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
 export const DATE_TIME = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeStyle: "short" });
 
 /** Nombres en español de los estados internos (el panel sí los muestra). */

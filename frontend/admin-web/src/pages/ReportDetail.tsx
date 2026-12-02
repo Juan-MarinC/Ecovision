@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import {
   type ApiError,
   decide,
@@ -10,7 +10,7 @@ import {
 } from "../api";
 import { useActions } from "../actions";
 import { ModeratedPhoto } from "../BlurEditor";
-import { Alert, Button, DATE_TIME, Heading, Link, POINT_STATUS, REPORT_STATUS } from "../ui";
+import { Alert, Button, DATE_TIME, FIELD, Heading, Link, Panel, POINT_STATUS, REPORT_STATUS } from "../ui";
 
 const REJECT_REASONS: [string, string][] = [
   ["NOT_WASTE", "No es basura en el espacio público"],
@@ -21,16 +21,6 @@ const REJECT_REASONS: [string, string][] = [
 ];
 const REASON_LABEL = new Map<string, string>(REJECT_REASONS); // el historial muestra el motivo, no su código
 const PHOTO_STATUS = { PENDING: "Sin moderar (privada)", APPROVED: "Aprobada (pública)", REJECTED: "Rechazada" };
-const FIELD = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3";
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="space-y-3 rounded-xl bg-white p-4 shadow">
-      <h2 className="text-lg font-bold">{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** Pantalla 3 del panel (UX §5): verificar y decidir. Cada decisión lleva la versión vista
  * (If-Match) y queda en el historial y la auditoría. */

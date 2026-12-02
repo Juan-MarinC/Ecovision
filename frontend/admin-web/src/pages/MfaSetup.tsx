@@ -1,8 +1,8 @@
 import { type FormEvent, useState } from "react";
 import { type ApiError, confirmMfa, startMfa } from "../api";
-import { Alert, Button, Heading } from "../ui";
+import { Alert, Button, FIELD, Heading } from "../ui";
 
-const INPUT = "mt-1 block min-h-11 w-full rounded-lg border-2 border-gray-500 px-3 font-mono text-xl tracking-widest";
+const INPUT = `${FIELD} font-mono text-xl tracking-widest`;
 
 /** Alta obligatoria del segundo factor para ADMIN (ADR-0008). La clave solo se muestra aquí:
  * no se guarda en el navegador. */
