@@ -1,11 +1,30 @@
 # EcoVision Medellín
 
-Plataforma de inteligencia ambiental urbana y participación ciudadana para identificar, verificar y monitorear puntos críticos de residuos. Piloto: barrio Tejelo, comuna 5 (Castilla), Medellín.
+En muchas esquinas de Medellín pasa lo mismo: la basura se acumula, alguien la recoge y a las dos semanas está ahí otra vez. Los vecinos saben muy bien dónde ocurre, pero ese dato rara vez llega a quien puede hacer algo, y cuando llega se pierde en un grupo de WhatsApp o en una llamada que nadie anota.
 
-- Documentación de arquitectura y decisiones: [`docs/`](docs/) (empieza por `ARCHITECTURE.md` y `ROADMAP.md`).
-- Licencia: código [Apache-2.0](LICENSE); documentación [CC BY 4.0](docs/LICENSE).
+EcoVision es un intento de cerrar ese hueco. Quien ve el problema toma una foto, marca el sitio en el mapa y envía el reporte, sin crear cuenta. Le queda un código para consultar en qué va. Otros vecinos pueden confirmar que la basura sigue ahí, el equipo revisa cada reporte y, cuando varios señalan el mismo sitio, se juntan en un solo lugar con su propia historia: cuándo se reportó, cuándo se limpió y si volvió a aparecer.
 
-## Desarrollo local (etapa 0: datos sintéticos)
+Empieza en pequeño, con un piloto en el barrio Tejelo (comuna 5, Castilla).
+
+## Qué hay hecho
+
+- **Portal ciudadano** (`frontend/citizen-web`). Una web que se puede instalar en el celular para reportar, ver el mapa del barrio y consultar un reporte con su código. No pide cuenta y está pensada para leerse bien con lector de pantalla y con letra grande.
+- **Panel del equipo** (`frontend/admin-web`). Para revisar reportes, desenfocar caras o placas antes de que una foto se publique, seguir cada lugar y sus limpiezas, y dar de alta al personal.
+- **API** (`backend/`). FastAPI sobre PostgreSQL con PostGIS. Está organizada por módulos (reportes, validación, monitoreo, intervenciones, analítica…) y unas reglas automáticas impiden que un módulo use por dentro las piezas de otro.
+
+## Sobre la privacidad
+
+A quien reporta no se le pide nombre ni correo. Las fotos se recodifican sin sus metadatos, incluida la ubicación GPS del teléfono, y el original queda en un almacenamiento privado. Lo que se publica es una copia reducida que alguien del equipo revisó antes, y en el mapa público la ubicación es aproximada. El detalle está en [`docs/PRIVACY_COMPLIANCE.md`](docs/PRIVACY_COMPLIANCE.md).
+
+## En qué punto está
+
+Todavía no está en producción: todo corre en local y con datos de prueba. Lo que falta (pruebas con vecinos de verdad, un entorno de staging y la parte de inteligencia artificial) está en [`docs/ROADMAP.md`](docs/ROADMAP.md) y [`docs/TASKS.md`](docs/TASKS.md).
+
+Si quieres entender cómo está armado, empieza por [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Las decisiones importantes, con sus razones, están en [`docs/adr/`](docs/adr/).
+
+El código va bajo [Apache-2.0](LICENSE) y la documentación bajo [CC BY 4.0](docs/LICENSE).
+
+## Cómo levantarlo en local
 
 Requisitos: Docker y Python 3.14.
 
